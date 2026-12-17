@@ -1,0 +1,2511 @@
+<!DOCTYPE html>
+<html lang="uz" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OmniHub — Universal Web Platform</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#09090b',
+            charcoal: '#121216',
+            surface: '#18181f',
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    :root {
+      --bg-primary: #f8fafc;
+      --bg-secondary: #ffffff;
+      --border-color: rgba(15, 23, 42, 0.08);
+      --text-primary: #0f172a;
+      --text-secondary: #64748b;
+    }
+    .dark {
+      --bg-primary: #09090b;
+      --bg-secondary: #121216;
+      --border-color: rgba(255, 255, 255, 0.08);
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+    }
+    body {
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+    .bg-mesh {
+      background-image:
+        radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.12) 0px, transparent 50%),
+        radial-gradient(at 100% 0%, rgba(139, 92, 246, 0.12) 0px, transparent 50%),
+        radial-gradient(at 50% 100%, rgba(14, 165, 233, 0.06) 0px, transparent 50%);
+    }
+    .glass {
+      background: rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-color);
+    }
+    .dark .glass {
+      background: rgba(18, 18, 22, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .glass-card {
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .dark .glass-card {
+      background: rgba(24, 24, 31, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .glass-card:hover {
+      border-color: rgba(99, 102, 241, 0.35);
+    }
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.3); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.5); }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade { animation: fadeIn 0.28s ease-out forwards; }
+    @keyframes popIn {
+      0% { transform: scale(0.95); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop { animation: popIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    .flip-card { perspective: 1000px; }
+    .flip-inner {
+      transition: transform 0.5s;
+      transform-style: preserve-3d;
+    }
+    .flip-card.flipped .flip-inner { transform: rotateY(180deg); }
+    .flip-front, .flip-back {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .flip-back { transform: rotateY(180deg); }
+  </style>
+</head>
+<body class="bg-mesh min-h-screen antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo, useRef, useCallback, createContext, useContext } = React;
+
+    // ==================== 1. ICON HELPER ====================
+    function Icon({ name, className = "w-4 h-4" }) {
+      const ref = useRef(null);
+      useEffect(() => {
+        if (ref.current && window.lucide) {
+          ref.current.innerHTML = '';
+          const i = document.createElement('i');
+          i.setAttribute('data-lucide', name);
+          i.className = className;
+          ref.current.appendChild(i);
+          window.lucide.createIcons({ nodes: [i] });
+        }
+      }, [name, className]);
+      return <span ref={ref} className="inline-flex items-center justify-center shrink-0" />;
+    }
+
+    // ==================== 2. I18N DICTIONARY (UZ / RU / EN) ====================
+    const I18N = {
+      uz: {
+        appName: "OmniHub",
+        tagline: "Universal Platforma",
+        searchPlaceholder: "Qidirish yoki buyruq (Ctrl+K)...",
+        online: "Onlayn",
+        offline: "Oflayn",
+        loading: "Yuklanmoqda...",
+        retry: "Qayta urinish",
+        save: "Saqlash",
+        cancel: "Bekor qilish",
+        delete: "O'chirish",
+        edit: "Tahrirlash",
+        add: "Qo'shish",
+        close: "Yopish",
+        copy: "Nusxalash",
+        copied: "Nusxalandi!",
+        reset: "Qayta boshlash",
+        export: "Eksport",
+        import: "Import",
+        done: "Bajarildi",
+        error: "Xatolik yuz berdi",
+        noData: "Ma'lumot yo'q",
+        // Nav
+        navDashboard: "Boshqaruv",
+        navWeather: "Ob-havo",
+        navCurrency: "Valyuta",
+        navFinance: "Moliya",
+        navPrayer: "Namoz vaqtlari",
+        navGames: "O'yinlar",
+        navProductivity: "Samaradorlik",
+        navEducation: "Ta'lim",
+        navDevTools: "Dasturchi",
+        navSettings: "Sozlamalar",
+        // Dashboard
+        welcome: "Xush kelibsiz",
+        editLayout: "Tartibni tahrirlash",
+        finishEdit: "Tahrirlashni tugatish",
+        todayIncome: "Bugungi kirim",
+        todayExpense: "Bugungi chiqim",
+        nextPrayer: "Keyingi namoz",
+        productivityRing: "Samaradorlik",
+        miniTodo: "Tezkor vazifalar",
+        quickShortcuts: "Tezkor havolalar",
+        usdRate: "USD / UZS kursi",
+        currentWeather: "Hozirgi ob-havo",
+        // Weather
+        weatherTitle: "Ob-havo markazi",
+        searchCity: "Shahar qidirish...",
+        useLocation: "Joylashuv",
+        feelsLike: "His qilinadi",
+        humidity: "Namlik",
+        windSpeed: "Shamol",
+        sunrise: "Quyosh chiqishi",
+        sunset: "Quyosh botishi",
+        hourlyForecast: "24 soatlik prognoz",
+        weeklyForecast: "7 kunlik prognoz",
+        // Currency
+        currencyTitle: "Valyuta kurslari va Konverter",
+        lastUpdated: "Yangilangan",
+        amount: "Miqdor",
+        from: "Dan",
+        to: "Ga",
+        swap: "Almashtirish",
+        // Finance
+        financeTitle: "Shaxsiy moliya",
+        balance: "Balans",
+        netCashflow: "Sof oqim",
+        income: "Kirim",
+        expense: "Chiqim",
+        category: "Kategoriya",
+        date: "Sana",
+        note: "Izoh",
+        exportCsv: "CSV eksport",
+        budgetLimit: "Oylik byudjet",
+        savingsGoal: "Jamg'arma maqsadi",
+        addTransaction: "Yangi o'tkazma",
+        // Prayer
+        prayerTitle: "Namoz vaqtlari",
+        selectCity: "Shaharni tanlang",
+        fajr: "Bomdod",
+        sunriseName: "Quyosh",
+        dhuhr: "Peshin",
+        asr: "Asr",
+        maghrib: "Shom",
+        isha: "Xufton",
+        timeLeft: "Qoldi",
+        // Games
+        gamesTitle: "O'yinlar markazi",
+        highScore: "Rekord",
+        score: "Hisob",
+        moves: "Harakat",
+        gameOver: "O'yin tugadi!",
+        youWin: "Siz yutdingiz!",
+        youLose: "Siz yutqazdingiz!",
+        draw: "Durang!",
+        hint: "Yordam",
+        flagMode: "Bayroq rejimi",
+        // Productivity
+        prodTitle: "Samaradorlik to'plami",
+        tasks: "Vazifalar",
+        notes: "Eslatmalar",
+        timers: "Taymerlar",
+        habits: "Odatlar",
+        calendar: "Rejalashtiruvchi",
+        utilities: "Kalkulyatorlar",
+        pomodoro: "Pomodoro",
+        stopwatch: "Sekundomer",
+        countdown: "Taymer",
+        alarm: "Budilnik",
+        start: "Boshlash",
+        pause: "To'xtatish",
+        lap: "Aylana",
+        streak: "Seriya",
+        // Education
+        eduTitle: "Ta'lim markazi",
+        english: "Ingliz tili",
+        japanese: "Yapon tili",
+        brainSkills: "Aql va tezlik",
+        typingTest: "Yozish tezligi",
+        mathPractice: "Matematika",
+        gkQuiz: "Bilim sinovi",
+        flashcards: "Kartochkalar",
+        flipHint: "Aylantirish uchun bosing",
+        // Dev Tools
+        devTitle: "Dasturchi va qo'shimcha vositalar",
+        worldClock: "Dunyo soatlari",
+        jsonTool: "JSON formatlash",
+        encodeDecode: "Base64 / URL",
+        gradientGen: "Gradient generator",
+        imgCompress: "Rasm siqish",
+        githubViewer: "GitHub Profil",
+        techNews: "Texnologiya yangiliklari",
+        // Settings
+        settingsTitle: "Sozlamalar va ma'lumotlar",
+        theme: "Mavzu",
+        dark: "Tungi",
+        light: "Kunduzgi",
+        language: "Til",
+        timeFormat: "Vaqt formati",
+        tempUnit: "Harorat birligi",
+        resetLayout: "Boshqaruv tartibini tiklash",
+        backupRestore: "Zaxira nusxa (JSON)",
+        factoryReset: "Hammasini tozalash",
+        confirmReset: "Barcha ma'lumotlar o'chib ketadi. Ishonchingiz komilmi?",
+      },
+      ru: {
+        appName: "OmniHub",
+        tagline: "Универсальная платформа",
+        searchPlaceholder: "Поиск или команда (Ctrl+K)...",
+        online: "Онлайн",
+        offline: "Офлайн",
+        loading: "Загрузка...",
+        retry: "Повторить",
+        save: "Сохранить",
+        cancel: "Отмена",
+        delete: "Удалить",
+        edit: "Изменить",
+        add: "Добавить",
+        close: "Закрыть",
+        copy: "Копировать",
+        copied: "Скопировано!",
+        reset: "Сбросить",
+        export: "Экспорт",
+        import: "Импорт",
+        done: "Готово",
+        error: "Произошла ошибка",
+        noData: "Нет данных",
+        navDashboard: "Дашборд",
+        navWeather: "Погода",
+        navCurrency: "Валюты",
+        navFinance: "Финансы",
+        navPrayer: "Время намаза",
+        navGames: "Игры",
+        navProductivity: "Продуктивность",
+        navEducation: "Обучение",
+        navDevTools: "Разработчик",
+        navSettings: "Настройки",
+        welcome: "Добро пожаловать",
+        editLayout: "Изменить сетку",
+        finishEdit: "Готово",
+        todayIncome: "Доход сегодня",
+        todayExpense: "Расход сегодня",
+        nextPrayer: "Следующий намаз",
+        productivityRing: "Продуктивность",
+        miniTodo: "Быстрые задачи",
+        quickShortcuts: "Быстрый доступ",
+        usdRate: "Курс USD / UZS",
+        currentWeather: "Погода сейчас",
+        weatherTitle: "Центр погоды",
+        searchCity: "Поиск города...",
+        useLocation: "Геолокация",
+        feelsLike: "Ощущается",
+        humidity: "Влажность",
+        windSpeed: "Ветер",
+        sunrise: "Восход",
+        sunset: "Закат",
+        hourlyForecast: "Прогноз на 24 часа",
+        weeklyForecast: "Прогноз на 7 дней",
+        currencyTitle: "Курсы валют и Конвертер",
+        lastUpdated: "Обновлено",
+        amount: "Сумма",
+        from: "Из",
+        to: "В",
+        swap: "Поменять",
+        financeTitle: "Личные финансы",
+        balance: "Баланс",
+        netCashflow: "Чистый поток",
+        income: "Доход",
+        expense: "Расход",
+        category: "Категория",
+        date: "Дата",
+        note: "Заметка",
+        exportCsv: "Экспорт CSV",
+        budgetLimit: "Месячный бюджет",
+        savingsGoal: "Цель накопления",
+        addTransaction: "Новая операция",
+        prayerTitle: "Время намаза",
+        selectCity: "Выберите город",
+        fajr: "Фаджр",
+        sunriseName: "Восход",
+        dhuhr: "Зухр",
+        asr: "Аср",
+        maghrib: "Магриб",
+        isha: "Иша",
+        timeLeft: "Осталось",
+        gamesTitle: "Игровой центр",
+        highScore: "Рекорд",
+        score: "Счет",
+        moves: "Ходы",
+        gameOver: "Игра окончена!",
+        youWin: "Вы победили!",
+        youLose: "Вы проиграли!",
+        draw: "Ничья!",
+        hint: "Подсказка",
+        flagMode: "Режим флага",
+        prodTitle: "Продуктивность",
+        tasks: "Задачи",
+        notes: "Заметки",
+        timers: "Таймеры",
+        habits: "Привычки",
+        calendar: "Планировщик",
+        utilities: "Утилиты",
+        pomodoro: "Помодоро",
+        stopwatch: "Секундомер",
+        countdown: "Таймер",
+        alarm: "Будильник",
+        start: "Старт",
+        pause: "Пауза",
+        lap: "Круг",
+        streak: "Серия",
+        eduTitle: "Образование",
+        english: "Английский",
+        japanese: "Японский",
+        brainSkills: "Мозг и скорость",
+        typingTest: "Тест печати",
+        mathPractice: "Математика",
+        gkQuiz: "Викторина",
+        flashcards: "Карточки",
+        flipHint: "Нажмите для переворота",
+        devTitle: "Инструменты разработчика",
+        worldClock: "Мировое время",
+        jsonTool: "JSON форматтер",
+        encodeDecode: "Base64 / URL",
+        gradientGen: "Генератор градиентов",
+        imgCompress: "Сжатие фото",
+        githubViewer: "GitHub Профиль",
+        techNews: "IT Новости",
+        settingsTitle: "Настройки и данные",
+        theme: "Тема",
+        dark: "Тёмная",
+        light: "Светлая",
+        language: "Язык",
+        timeFormat: "Формат времени",
+        tempUnit: "Единицы темп.",
+        resetLayout: "Сбросить макет",
+        backupRestore: "Резервная копия (JSON)",
+        factoryReset: "Сбросить все данные",
+        confirmReset: "Все данные будут удалены. Вы уверены?",
+      },
+      en: {
+        appName: "OmniHub",
+        tagline: "Universal Platform",
+        searchPlaceholder: "Search or command (Ctrl+K)...",
+        online: "Online",
+        offline: "Offline",
+        loading: "Loading...",
+        retry: "Retry",
+        save: "Save",
+        cancel: "Cancel",
+        delete: "Delete",
+        edit: "Edit",
+        add: "Add",
+        close: "Close",
+        copy: "Copy",
+        copied: "Copied!",
+        reset: "Reset",
+        export: "Export",
+        import: "Import",
+        done: "Done",
+        error: "An error occurred",
+        noData: "No data",
+        navDashboard: "Dashboard",
+        navWeather: "Weather",
+        navCurrency: "Currency",
+        navFinance: "Finance",
+        navPrayer: "Prayer Times",
+        navGames: "Games",
+        navProductivity: "Productivity",
+        navEducation: "Education",
+        navDevTools: "Dev Tools",
+        navSettings: "Settings",
+        welcome: "Welcome back",
+        editLayout: "Edit Layout",
+        finishEdit: "Finish Editing",
+        todayIncome: "Today's Income",
+        todayExpense: "Today's Expense",
+        nextPrayer: "Next Prayer",
+        productivityRing: "Productivity",
+        miniTodo: "Quick Tasks",
+        quickShortcuts: "Shortcuts",
+        usdRate: "USD / UZS Rate",
+        currentWeather: "Current Weather",
+        weatherTitle: "Weather Center",
+        searchCity: "Search city...",
+        useLocation: "Geolocation",
+        feelsLike: "Feels Like",
+        humidity: "Humidity",
+        windSpeed: "Wind",
+        sunrise: "Sunrise",
+        sunset: "Sunset",
+        hourlyForecast: "24-Hour Forecast",
+        weeklyForecast: "7-Day Forecast",
+        currencyTitle: "Currency Exchange & Converter",
+        lastUpdated: "Updated",
+        amount: "Amount",
+        from: "From",
+        to: "To",
+        swap: "Swap",
+        financeTitle: "Personal Finance",
+        balance: "Balance",
+        netCashflow: "Net Cashflow",
+        income: "Income",
+        expense: "Expense",
+        category: "Category",
+        date: "Date",
+        note: "Note",
+        exportCsv: "Export CSV",
+        budgetLimit: "Monthly Budget",
+        savingsGoal: "Savings Goal",
+        addTransaction: "New Transaction",
+        prayerTitle: "Prayer Times",
+        selectCity: "Select City",
+        fajr: "Fajr",
+        sunriseName: "Sunrise",
+        dhuhr: "Dhuhr",
+        asr: "Asr",
+        maghrib: "Maghrib",
+        isha: "Isha",
+        timeLeft: "Remaining",
+        gamesTitle: "Games Center",
+        highScore: "Best",
+        score: "Score",
+        moves: "Moves",
+        gameOver: "Game Over!",
+        youWin: "You Win!",
+        youLose: "You Lose!",
+        draw: "Draw!",
+        hint: "Hint",
+        flagMode: "Flag Mode",
+        prodTitle: "Productivity Suite",
+        tasks: "Tasks",
+        notes: "Notes",
+        timers: "Timers",
+        habits: "Habits",
+        calendar: "Planner",
+        utilities: "Utilities",
+        pomodoro: "Pomodoro",
+        stopwatch: "Stopwatch",
+        countdown: "Countdown",
+        alarm: "Alarm",
+        start: "Start",
+        pause: "Pause",
+        lap: "Lap",
+        streak: "Streak",
+        eduTitle: "Education Center",
+        english: "English",
+        japanese: "Japanese",
+        brainSkills: "Brain & Skills",
+        typingTest: "Typing Speed",
+        mathPractice: "Math Practice",
+        gkQuiz: "Knowledge Quiz",
+        flashcards: "Flashcards",
+        flipHint: "Click to flip",
+        devTitle: "Developer & Extra Tools",
+        worldClock: "World Clock",
+        jsonTool: "JSON Formatter",
+        encodeDecode: "Base64 / URL",
+        gradientGen: "Gradient Generator",
+        imgCompress: "Image Compressor",
+        githubViewer: "GitHub Profile",
+        techNews: "Tech News",
+        settingsTitle: "Settings & Data",
+        theme: "Theme",
+        dark: "Dark",
+        light: "Light",
+        language: "Language",
+        timeFormat: "Time Format",
+        tempUnit: "Temp Unit",
+        resetLayout: "Reset Layout",
+        backupRestore: "Backup & Restore (JSON)",
+        factoryReset: "Factory Reset",
+        confirmReset: "All data will be wiped. Are you sure?",
+      }
+    };
+
+    const QUOTES = {
+      uz: [
+        "Katta muvaffaqiyat kichik kundalik odatlardan boshlanadi.",
+        "Eng yaxshi investitsiya — bu o'zingizga kiritilgan bilim.",
+        "Bugun boshlang, ertaga rahmat aytasiz.",
+        "Fokus — bu minglab yaxshi g'oyalarga yo'q deyish san'ati."
+      ],
+      ru: [
+        "Большой успех начинается с маленьких ежедневных привычек.",
+        "Лучшая инвестиция — это инвестиция в свои знания.",
+        "Начните сегодня, завтра скажете себе спасибо.",
+        "Фокус — это умение говорить «нет» лишнему."
+      ],
+      en: [
+        "Small daily improvements over time lead to stunning results.",
+        "The best investment you can make is in yourself.",
+        "Start today; your future self will thank you.",
+        "Focus is saying no to a hundred good ideas."
+      ]
+    };
+
+    const UZ_CITIES = [
+      { name: "Tashkent", lat: 41.2995, lon: 69.2401 },
+      { name: "Samarkand", lat: 39.6542, lon: 66.9597 },
+      { name: "Bukhara", lat: 39.7747, lon: 64.4286 },
+      { name: "Andijan", lat: 40.7821, lon: 72.3442 },
+      { name: "Namangan", lat: 41.0011, lon: 71.6726 },
+      { name: "Fergana", lat: 40.3864, lon: 71.7864 },
+      { name: "Khiva", lat: 41.3775, lon: 60.3639 },
+      { name: "Nukus", lat: 42.4619, lon: 59.6166 }
+    ];
+
+    const DEFAULT_WIDGETS = [
+      { id: 'weather', visible: true, colSpan: 'md:col-span-1' },
+      { id: 'currency', visible: true, colSpan: 'md:col-span-1' },
+      { id: 'prayer', visible: true, colSpan: 'md:col-span-1' },
+      { id: 'finance', visible: true, colSpan: 'md:col-span-2' },
+      { id: 'productivity', visible: true, colSpan: 'md:col-span-1' },
+      { id: 'todo', visible: true, colSpan: 'md:col-span-2' },
+      { id: 'shortcuts', visible: true, colSpan: 'md:col-span-1' },
+    ];
+
+    // ==================== 3. GLOBAL STORE & CONTEXT ====================
+    const STORAGE_KEY = 'omnihub_v1_state';
+    const defaultState = {
+      schemaVersion: 1,
+      settings: {
+        lang: 'uz',
+        theme: 'dark',
+        timeFormat: '24h',
+        tempUnit: 'C',
+        currency: 'USD',
+        city: UZ_CITIES[0],
+      },
+      widgets: DEFAULT_WIDGETS,
+      transactions: [
+        { id: 't1', type: 'income', amount: 8500000, category: 'Salary', date: new Date().toISOString().slice(0,10), note: 'Monthly salary' },
+        { id: 't2', type: 'expense', amount: 185000, category: 'Food', date: new Date().toISOString().slice(0,10), note: 'Groceries & coffee' },
+        { id: 't3', type: 'expense', amount: 320000, category: 'Transport', date: new Date(Date.now()-86400000).toISOString().slice(0,10), note: 'Taxi & fuel' },
+      ],
+      budget: 5000000,
+      savingsGoal: { title: 'New MacBook', target: 18000000, current: 7200000 },
+      tasks: [
+        { id: 'tk1', title: 'Review Q4 product roadmap', priority: 'high', due: new Date().toISOString().slice(0,10), done: false },
+        { id: 'tk2', title: 'Practice 20 English flashcards', priority: 'medium', due: new Date().toISOString().slice(0,10), done: true },
+        { id: 'tk3', title: 'Pay internet bill', priority: 'low', due: new Date(Date.now()+86400000).toISOString().slice(0,10), done: false },
+      ],
+      notes: [
+        { id: 'n1', title: 'Welcome to OmniHub', content: '# OmniHub Notes\n\nWrite in **Markdown** with live preview.\n- Auto-saved to localStorage\n- Instant search', updatedAt: new Date().toISOString() }
+      ],
+      habits: [
+        { id: 'h1', name: 'Read 30 minutes', streak: 5, lastDone: '' },
+        { id: 'h2', name: 'Workout / Walk', streak: 3, lastDone: '' },
+        { id: 'h3', name: 'Code practice', streak: 12, lastDone: new Date().toISOString().slice(0,10) },
+      ],
+      events: [
+        { id: 'e1', title: 'Team Sync', date: new Date().toISOString().slice(0,10), time: '14:00' }
+      ],
+      highScores: { snake: 0, game2048: 0, memory: 0, rpsStreak: 0, typingWpm: 0 }
+    };
+
+    const AppContext = createContext();
+
+    function AppProvider({ children }) {
+      const [state, setState] = useState(() => {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            return { ...defaultState, ...parsed, settings: { ...defaultState.settings, ...(parsed.settings || {}) } };
+          }
+        } catch (e) {}
+        return defaultState;
+      });
+      const [activeTab, setActiveTab] = useState('dashboard');
+      const [toasts, setToasts] = useState([]);
+      const [cmdOpen, setCmdOpen] = useState(false);
+      const [isOnline, setIsOnline] = useState(navigator.onLine);
+
+      // Sync to localStorage
+      useEffect(() => {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      }, [state]);
+
+      // Apply theme
+      useEffect(() => {
+        const root = document.documentElement;
+        if (state.settings.theme === 'dark') root.classList.add('dark');
+        else root.classList.remove('dark');
+      }, [state.settings.theme]);
+
+      // Online/offline listener
+      useEffect(() => {
+        const onOn = () => setIsOnline(true);
+        const onOff = () => setIsOnline(false);
+        window.addEventListener('online', onOn);
+        window.addEventListener('offline', onOff);
+        return () => { window.removeEventListener('online', onOn); window.removeEventListener('offline', onOff); };
+      }, []);
+
+      // Ctrl+K listener
+      useEffect(() => {
+        const onKey = (e) => {
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+            e.preventDefault();
+            setCmdOpen(v => !v);
+          } else if (e.key === 'Escape') setCmdOpen(false);
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+      }, []);
+
+      const toast = useCallback((msg, type = 'info') => {
+        const id = Date.now() + Math.random();
+        setToasts(prev => [...prev, { id, msg, type }]);
+        setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 3000);
+      }, []);
+
+      const t = useCallback((key) => {
+        return (I18N[state.settings.lang] && I18N[state.settings.lang][key]) || I18N.en[key] || key;
+      }, [state.settings.lang]);
+
+      const updateSettings = (patch) => setState(s => ({ ...s, settings: { ...s.settings, ...patch } }));
+
+      return (
+        <AppContext.Provider value={{
+          state, setState, updateSettings, activeTab, setActiveTab,
+          t, toast, toasts, cmdOpen, setCmdOpen, isOnline
+        }}>
+          {children}
+        </AppContext.Provider>
+      );
+    }
+
+    const useApp = () => useContext(AppContext);
+
+    // ==================== 4. LIVE API HOOKS ====================
+    function useWeatherData(city) {
+      const [data, setData] = useState(null);
+      const [loading, setLoading] = useState(true);
+      const [error, setError] = useState(null);
+
+      const load = useCallback(async () => {
+        setLoading(true); setError(null);
+        try {
+          const url = `https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&hourly=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=auto`;
+          const res = await fetch(url);
+          if (!res.ok) throw new Error('Weather API error');
+          const json = await res.json();
+          setData(json);
+        } catch (e) { setError(e.message); }
+        finally { setLoading(false); }
+      }, [city.lat, city.lon]);
+
+      useEffect(() => { load(); }, [load]);
+      return { data, loading, error, reload: load };
+    }
+
+    function useCurrencyData() {
+      const [rates, setRates] = useState(null);
+      const [updated, setUpdated] = useState('');
+      const [loading, setLoading] = useState(true);
+      const [error, setError] = useState(null);
+
+      const load = useCallback(async () => {
+        setLoading(true); setError(null);
+        try {
+          const res = await fetch('https://cbu.uz/uz/arkhiv-kursov-valyut/json/');
+          if (!res.ok) throw new Error('CBU error');
+          const list = await res.json();
+          const wanted = ['USD', 'EUR', 'RUB', 'GBP', 'JPY'];
+          const mapped = { UZS: { rate: 1, diff: 0, name: 'Uzbek Som' } };
+          list.filter(item => wanted.includes(item.Ccy)).forEach(item => {
+            mapped[item.Ccy] = {
+              rate: parseFloat(item.Rate),
+              diff: parseFloat(item.Diff),
+              name: item.CcyNm_EN
+            };
+          });
+          setRates(mapped);
+          setUpdated(list[0]?.Date || new Date().toLocaleDateString());
+        } catch {
+          try {
+            const res2 = await fetch('https://open.er-api.com/v6/latest/USD');
+            const j = await res2.json();
+            const uzsPerUsd = j.rates.UZS || 12800;
+            const mapped = {
+              UZS: { rate: 1, diff: 0, name: 'Uzbek Som' },
+              USD: { rate: uzsPerUsd, diff: 0, name: 'US Dollar' },
+              EUR: { rate: uzsPerUsd / j.rates.EUR, diff: 0, name: 'Euro' },
+              RUB: { rate: uzsPerUsd / j.rates.RUB, diff: 0, name: 'Russian Ruble' },
+              GBP: { rate: uzsPerUsd / j.rates.GBP, diff: 0, name: 'British Pound' },
+              JPY: { rate: uzsPerUsd / j.rates.JPY, diff: 0, name: 'Japanese Yen' },
+            };
+            setRates(mapped);
+            setUpdated(new Date().toLocaleDateString());
+          } catch (e2) { setError(e2.message); }
+        } finally { setLoading(false); }
+      }, []);
+
+      useEffect(() => { load(); }, [load]);
+      return { rates, updated, loading, error, reload: load };
+    }
+
+    function usePrayerData(cityName) {
+      const [data, setData] = useState(null);
+      const [loading, setLoading] = useState(true);
+      const [error, setError] = useState(null);
+
+      const load = useCallback(async () => {
+        setLoading(true); setError(null);
+        try {
+          const url = `https://api.aladhan.com/v1/timingsByCity?city=${encodeURIComponent(cityName)}&country=Uzbekistan&method=3`;
+          const res = await fetch(url);
+          if (!res.ok) throw new Error('Aladhan API error');
+          const j = await res.json();
+          setData(j.data);
+        } catch (e) { setError(e.message); }
+        finally { setLoading(false); }
+      }, [cityName]);
+
+      useEffect(() => { load(); }, [load]);
+      return { data, loading, error, reload: load };
+    }
+
+    function getWeatherEmoji(code) {
+      if (code === 0) return '☀️';
+      if ([1,2,3].includes(code)) return '⛅';
+      if ([45,48].includes(code)) return '🌫️';
+      if ([51,53,55,61,63,65,80,81,82].includes(code)) return '🌧️';
+      if ([71,73,75,85,86].includes(code)) return '❄️';
+      if ([95,96,99].includes(code)) return '⛈️';
+      return '🌤️';
+    }
+
+    function getNextPrayerInfo(timings) {
+      if (!timings) return { name: '—', time: '00:00', countdown: '00:00:00' };
+      const order = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+      const now = new Date();
+      const nowSec = now.getHours()*3600 + now.getMinutes()*60 + now.getSeconds();
+      for (const name of order) {
+        const [h, m] = (timings[name] || '00:00').split(':').map(Number);
+        const sec = h*3600 + m*60;
+        if (sec > nowSec) {
+          const diff = sec - nowSec;
+          const hh = String(Math.floor(diff/3600)).padStart(2,'0');
+          const mm = String(Math.floor((diff%3600)/60)).padStart(2,'0');
+          const ss = String(diff%60).padStart(2,'0');
+          return { name, time: timings[name], countdown: `${hh}:${mm}:${ss}` };
+        }
+      }
+      const [h, m] = (timings.Fajr || '05:00').split(':').map(Number);
+      const diff = (86400 - nowSec) + h*3600 + m*60;
+      const hh = String(Math.floor(diff/3600)).padStart(2,'0');
+      const mm = String(Math.floor((diff%3600)/60)).padStart(2,'0');
+      const ss = String(diff%60).padStart(2,'0');
+      return { name: 'Fajr', time: timings.Fajr, countdown: `${hh}:${mm}:${ss}` };
+    }
+
+    // ==================== 5. MODULE: DASHBOARD ====================
+    function DashboardView({ weather, currency, prayer }) {
+      const { state, setState, t, setActiveTab } = useApp();
+      const [editMode, setEditMode] = useState(false);
+      const [now, setNow] = useState(new Date());
+      const [newTask, setNewTask] = useState('');
+
+      useEffect(() => {
+        const id = setInterval(() => setNow(new Date()), 1000);
+        return () => clearInterval(id);
+      }, []);
+
+      const quote = useMemo(() => {
+        const list = QUOTES[state.settings.lang] || QUOTES.uz;
+        return list[now.getDate() % list.length];
+      }, [state.settings.lang]);
+
+      const todayStr = now.toISOString().slice(0,10);
+      const todayInc = state.transactions.filter(x => x.type==='income' && x.date===todayStr).reduce((a,b)=>a+Number(b.amount),0);
+      const todayExp = state.transactions.filter(x => x.type==='expense' && x.date===todayStr).reduce((a,b)=>a+Number(b.amount),0);
+      const doneTasks = state.tasks.filter(x => x.done).length;
+      const prodPct = state.tasks.length ? Math.round((doneTasks/state.tasks.length)*100) : 0;
+      const nextP = getNextPrayerInfo(prayer.data?.timings);
+
+      const moveWidget = (idx, dir) => {
+        const arr = [...state.widgets];
+        const target = idx + dir;
+        if (target < 0 || target >= arr.length) return;
+        [arr[idx], arr[target]] = [arr[target], arr[idx]];
+        setState(s => ({ ...s, widgets: arr }));
+      };
+      const toggleWidget = (id) => {
+        setState(s => ({ ...s, widgets: s.widgets.map(w => w.id===id ? { ...w, visible: !w.visible } : w) }));
+      };
+
+      const tempVal = weather.data?.current?.temperature_2m;
+      const displayTemp = tempVal != null
+        ? (state.settings.tempUnit === 'F' ? `${Math.round(tempVal*9/5+32)}°F` : `${Math.round(tempVal)}°C`)
+        : '—';
+
+      const renderWidget = (w) => {
+        switch (w.id) {
+          case 'weather':
+            return (
+              <div onClick={() => !editMode && setActiveTab('weather')} className="glass-card rounded-2xl p-5 cursor-pointer flex flex-col justify-between h-full">
+                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                  <span>{t('currentWeather')} • {state.settings.city.name}</span>
+                  <span className="text-lg">{getWeatherEmoji(weather.data?.current?.weather_code)}</span>
+                </div>
+                <div className="mt-3">
+                  <div className="text-3xl font-bold tracking-tight">{weather.loading ? '...' : displayTemp}</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    {t('humidity')}: {weather.data?.current?.relative_humidity_2m ?? '—'}%
+                  </div>
+                </div>
+              </div>
+            );
+          case 'currency':
+            return (
+              <div onClick={() => !editMode && setActiveTab('currency')} className="glass-card rounded-2xl p-5 cursor-pointer flex flex-col justify-between h-full">
+                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                  <span>{t('usdRate')}</span>
+                  <Icon name="coins" className="w-4 h-4 text-emerald-400" />
+                </div>
+                <div className="mt-3">
+                  <div className="text-2xl font-bold tracking-tight">
+                    {currency.rates?.USD ? `${Math.round(currency.rates.USD.rate).toLocaleString()} UZS` : '...'}
+                  </div>
+                  {currency.rates?.USD && (
+                    <div className={`text-xs mt-1 font-medium ${currency.rates.USD.diff >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+                      {currency.rates.USD.diff >= 0 ? '▲' : '▼'} {Math.abs(currency.rates.USD.diff)} UZS
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          case 'prayer':
+            return (
+              <div onClick={() => !editMode && setActiveTab('prayer')} className="glass-card rounded-2xl p-5 cursor-pointer flex flex-col justify-between h-full">
+                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                  <span>{t('nextPrayer')}</span>
+                  <Icon name="moon" className="w-4 h-4 text-indigo-400" />
+                </div>
+                <div className="mt-3">
+                  <div className="text-2xl font-bold tracking-tight text-indigo-500 dark:text-indigo-400 font-mono">{nextP.countdown}</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">{nextP.name} — {nextP.time}</div>
+                </div>
+              </div>
+            );
+          case 'finance':
+            return (
+              <div onClick={() => !editMode && setActiveTab('finance')} className="glass-card rounded-2xl p-5 cursor-pointer h-full">
+                <div className="flex items-center justify-between mb-4">
+                  <span className="text-sm font-semibold">{t('navFinance')}</span>
+                  <Icon name="wallet" className="w-4 h-4 text-blue-400" />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                    <div className="text-xs text-emerald-600 dark:text-emerald-400">{t('todayIncome')}</div>
+                    <div className="text-lg font-bold mt-1">+{todayInc.toLocaleString()}</div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20">
+                    <div className="text-xs text-rose-600 dark:text-rose-400">{t('todayExpense')}</div>
+                    <div className="text-lg font-bold mt-1">-{todayExp.toLocaleString()}</div>
+                  </div>
+                </div>
+              </div>
+            );
+          case 'productivity':
+            return (
+              <div onClick={() => !editMode && setActiveTab('productivity')} className="glass-card rounded-2xl p-5 cursor-pointer flex items-center justify-between h-full">
+                <div>
+                  <div className="text-sm font-semibold">{t('productivityRing')}</div>
+                  <div className="text-xs text-slate-500 mt-1">{doneTasks}/{state.tasks.length} {t('tasks')}</div>
+                </div>
+                <div className="relative w-16 h-16">
+                  <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
+                    <path className="text-slate-200 dark:text-slate-800" stroke="currentColor" strokeWidth="3.5" fill="none"
+                      d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                    <path className="text-indigo-500 transition-all duration-500" stroke="currentColor" strokeWidth="3.5" strokeDasharray={`${prodPct}, 100`} strokeLinecap="round" fill="none"
+                      d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                  </svg>
+                  <div className="absolute inset-0 flex items-center justify-center text-xs font-bold">{prodPct}%</div>
+                </div>
+              </div>
+            );
+          case 'todo':
+            return (
+              <div className="glass-card rounded-2xl p-5 h-full flex flex-col">
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-sm font-semibold">{t('miniTodo')}</span>
+                  <button onClick={() => setActiveTab('productivity')} className="text-xs text-indigo-500 hover:underline">→</button>
+                </div>
+                <div className="flex gap-2 mb-3">
+                  <input value={newTask} onChange={e=>setNewTask(e.target.value)}
+                    onKeyDown={e => {
+                      if (e.key==='Enter' && newTask.trim()) {
+                        setState(s => ({ ...s, tasks: [{ id: Date.now()+'', title: newTask.trim(), priority:'medium', due: todayStr, done:false }, ...s.tasks] }));
+                        setNewTask('');
+                      }
+                    }}
+                    placeholder={`${t('add')}...`}
+                    className="flex-1 text-xs px-3 py-2 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 outline-none focus:border-indigo-500" />
+                  <button onClick={() => {
+                    if (!newTask.trim()) return;
+                    setState(s => ({ ...s, tasks: [{ id: Date.now()+'', title: newTask.trim(), priority:'medium', due: todayStr, done:false }, ...s.tasks] }));
+                    setNewTask('');
+                  }} className="px-3 py-2 rounded-xl bg-indigo-600 text-white text-xs font-medium">+</button>
+                </div>
+                <div className="space-y-1.5 max-h-32 overflow-y-auto">
+                  {state.tasks.slice(0,4).map(tk => (
+                    <label key={tk.id} className="flex items-center gap-2 text-xs p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 cursor-pointer">
+                      <input type="checkbox" checked={tk.done}
+                        onChange={() => setState(s => ({ ...s, tasks: s.tasks.map(x => x.id===tk.id ? { ...x, done: !x.done } : x) }))}
+                        className="rounded text-indigo-600" />
+                      <span className={tk.done ? 'line-through text-slate-400' : ''}>{tk.title}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            );
+          case 'shortcuts':
+            return (
+              <div className="glass-card rounded-2xl p-5 h-full">
+                <div className="text-sm font-semibold mb-3">{t('quickShortcuts')}</div>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { id:'games', icon:'gamepad-2', label:t('navGames'), color:'text-purple-400' },
+                    { id:'education', icon:'graduation-cap', label:t('navEducation'), color:'text-amber-400' },
+                    { id:'devtools', icon:'terminal', label:t('navDevTools'), color:'text-cyan-400' },
+                    { id:'settings', icon:'settings', label:t('navSettings'), color:'text-slate-400' },
+                  ].map(sc => (
+                    <button key={sc.id} onClick={() => setActiveTab(sc.id)}
+                      className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-100/80 dark:bg-white/5 hover:bg-indigo-500/10 text-xs font-medium transition">
+                      <Icon name={sc.icon} className={`w-4 h-4 ${sc.color}`} />
+                      <span className="truncate">{sc.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          default: return null;
+        }
+      };
+
+      return (
+        <div className="space-y-6 animate-fade">
+          {/* Header Banner */}
+          <div className="glass-card rounded-3xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 relative overflow-hidden">
+            <div className="absolute -right-12 -top-12 w-48 h-48 bg-indigo-500/15 rounded-full blur-3xl pointer-events-none" />
+            <div>
+              <h1 className="text-2xl md:text-3xl font-bold tracking-tight">{t('welcome')}! 👋</h1>
+              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 italic">“{quote}”</p>
+              <div className="flex flex-wrap items-center gap-3 mt-3 text-xs text-slate-500 dark:text-slate-400">
+                <span>{now.toLocaleDateString(undefined, { weekday:'long', year:'numeric', month:'long', day:'numeric' })}</span>
+                {prayer.data?.date?.hijri && (
+                  <span className="px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-500 dark:text-indigo-300 font-medium">
+                    {prayer.data.date.hijri.day} {prayer.data.date.hijri.month.en} {prayer.data.date.hijri.year}
+                  </span>
+                )}
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="text-right">
+                <div className="text-3xl font-mono font-bold tracking-tighter">
+                  {now.toLocaleTimeString([], { hour12: state.settings.timeFormat==='12h', hour:'2-digit', minute:'2-digit', second:'2-digit' })}
+                </div>
+              </div>
+              <button onClick={() => setEditMode(!editMode)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition ${editMode ? 'bg-indigo-600 text-white' : 'bg-slate-200/70 dark:bg-white/10 hover:bg-indigo-500/20'}`}>
+                <Icon name={editMode ? 'check' : 'layout-grid'} className="w-3.5 h-3.5" />
+                {editMode ? t('finishEdit') : t('editLayout')}
+              </button>
+            </div>
+          </div>
+
+          {/* Bento Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {state.widgets.map((w, idx) => {
+              if (!w.visible && !editMode) return null;
+              return (
+                <div key={w.id} className={`${w.colSpan} relative ${!w.visible ? 'opacity-40' : ''}`}>
+                  {editMode && (
+                    <div className="absolute top-2 right-2 z-10 flex items-center gap-1 bg-slate-900/90 text-white p-1 rounded-lg">
+                      <button onClick={() => moveWidget(idx, -1)} className="p-1 hover:bg-white/20 rounded">←</button>
+                      <button onClick={() => moveWidget(idx, 1)} className="p-1 hover:bg-white/20 rounded">→</button>
+                      <button onClick={() => toggleWidget(w.id)} className="p-1 hover:bg-white/20 rounded">
+                        <Icon name={w.visible ? 'eye' : 'eye-off'} className="w-3 h-3" />
+                      </button>
+                    </div>
+                  )}
+                  {renderWidget(w)}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
+    // ==================== 6. MODULE: WEATHER CENTER ====================
+    function WeatherView({ weather }) {
+      const { state, updateSettings, t, toast } = useApp();
+      const [query, setQuery] = useState('');
+      const [searching, setSearching] = useState(false);
+
+      const fmt = (c) => state.settings.tempUnit === 'F' ? `${Math.round(c*9/5+32)}°F` : `${Math.round(c)}°C`;
+
+      const searchCity = async (e) => {
+        e.preventDefault();
+        if (!query.trim()) return;
+        setSearching(true);
+        try {
+          const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=1`);
+          const j = await res.json();
+          if (j.results?.length) {
+            const c = j.results[0];
+            updateSettings({ city: { name: c.name, lat: c.latitude, lon: c.longitude } });
+            toast(`${c.name} ✓`, 'success');
+            setQuery('');
+          } else toast(t('noData'), 'error');
+        } catch { toast(t('error'), 'error'); }
+        finally { setSearching(false); }
+      };
+
+      const useGeo = () => {
+        if (!navigator.geolocation) return toast(t('error'), 'error');
+        navigator.geolocation.getCurrentPosition(pos => {
+          updateSettings({ city: { name: 'My Location', lat: pos.coords.latitude, lon: pos.coords.longitude } });
+          toast('Location updated', 'success');
+        }, () => toast('Permission denied', 'error'));
+      };
+
+      const hourly = weather.data?.hourly?.temperature_2m?.slice(0,24) || [];
+      const minH = Math.min(...hourly, 0);
+      const maxH = Math.max(...hourly, 10);
+
+      return (
+        <div className="space-y-6 animate-fade">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-2xl font-bold">{t('weatherTitle')}</h2>
+            <div className="flex items-center gap-2">
+              <form onSubmit={searchCity} className="flex gap-1.5">
+                <input value={query} onChange={e=>setQuery(e.target.value)} placeholder={t('searchCity')}
+                  className="px-3 py-2 text-sm rounded-xl bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 outline-none focus:border-indigo-500" />
+                <button disabled={searching} className="px-3 py-2 rounded-xl bg-indigo-600 text-white text-sm font-medium">
+                  <Icon name="search" className="w-4 h-4" />
+                </button>
+              </form>
+              <button onClick={useGeo} title={t('useLocation')} className="p-2 rounded-xl glass-card hover:bg-indigo-500/20">
+                <Icon name="crosshair" className="w-4 h-4" />
+              </button>
+              <button onClick={() => updateSettings({ tempUnit: state.settings.tempUnit==='C'?'F':'C' })}
+                className="px-3 py-2 rounded-xl glass-card text-sm font-bold">
+                °{state.settings.tempUnit}
+              </button>
+            </div>
+          </div>
+
+          {weather.error ? (
+            <div className="glass-card rounded-2xl p-8 text-center">
+              <p className="text-rose-500 mb-3">{weather.error}</p>
+              <button onClick={weather.reload} className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm">{t('retry')}</button>
+            </div>
+          ) : (
+            <>
+              <div className="glass-card rounded-3xl p-6 flex flex-col md:flex-row items-center justify-between gap-6">
+                <div className="flex items-center gap-5">
+                  <div className="text-6xl">{getWeatherEmoji(weather.data?.current?.weather_code)}</div>
+                  <div>
+                    <div className="text-sm text-slate-500 dark:text-slate-400">{state.settings.city.name}</div>
+                    <div className="text-5xl font-bold tracking-tight">
+                      {weather.loading ? '...' : fmt(weather.data?.current?.temperature_2m || 0)}
+                    </div>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 w-full md:w-auto">
+                  <div className="p-3 rounded-xl bg-slate-100 dark:bg-white/5 text-center">
+                    <div className="text-xs text-slate-500">{t('feelsLike')}</div>
+                    <div className="font-bold mt-1">{fmt(weather.data?.current?.apparent_temperature || 0)}</div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-slate-100 dark:bg-white/5 text-center">
+                    <div className="text-xs text-slate-500">{t('humidity')}</div>
+                    <div className="font-bold mt-1">{weather.data?.current?.relative_humidity_2m ?? '—'}%</div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-slate-100 dark:bg-white/5 text-center">
+                    <div className="text-xs text-slate-500">{t('windSpeed')}</div>
+                    <div className="font-bold mt-1">{weather.data?.current?.wind_speed_10m ?? '—'} km/h</div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-slate-100 dark:bg-white/5 text-center">
+                    <div className="text-xs text-slate-500">{t('sunrise')}</div>
+                    <div className="font-bold mt-1">{weather.data?.daily?.sunrise?.[0]?.slice(11,16) || '—'}</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* 24h Bar Chart */}
+              <div className="glass-card rounded-2xl p-6">
+                <h3 className="font-semibold mb-4">{t('hourlyForecast')}</h3>
+                <div className="flex items-end gap-1.5 h-36 overflow-x-auto pb-2">
+                  {hourly.map((temp, i) => {
+                    const pct = Math.max(12, ((temp - minH) / ((maxH - minH) || 1)) * 100);
+                    return (
+                      <div key={i} className="flex-1 min-w-[28px] flex flex-col items-center gap-1">
+                        <span className="text-[10px] font-medium">{Math.round(temp)}°</span>
+                        <div className="w-full rounded-t-lg bg-gradient-to-t from-blue-600 to-indigo-400 transition-all" style={{ height: `${pct}%` }} />
+                        <span className="text-[10px] text-slate-500">{String(i).padStart(2,'0')}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 7-Day */}
+              <div className="glass-card rounded-2xl p-6">
+                <h3 className="font-semibold mb-4">{t('weeklyForecast')}</h3>
+                <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-3">
+                  {(weather.data?.daily?.time || []).map((d, i) => (
+                    <div key={d} className="p-3 rounded-xl bg-slate-100/80 dark:bg-white/5 text-center">
+                      <div className="text-xs text-slate-500">{new Date(d).toLocaleDateString(undefined,{weekday:'short'})}</div>
+                      <div className="text-2xl my-2">{getWeatherEmoji(weather.data.daily.weather_code[i])}</div>
+                      <div className="text-xs font-bold">{fmt(weather.data.daily.temperature_2m_max[i])}</div>
+                      <div className="text-[10px] text-slate-500">{fmt(weather.data.daily.temperature_2m_min[i])}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      );
+    }
+
+    // ==================== 7. MODULE: CURRENCY ====================
+    function CurrencyView({ currency }) {
+      const { t } = useApp();
+      const [amount, setAmount] = useState(100);
+      const [from, setFrom] = useState('USD');
+      const [to, setTo] = useState('UZS');
+
+      const rates = currency.rates || {};
+      const codes = Object.keys(rates);
+      const converted = useMemo(() => {
+        if (!rates[from] || !rates[to]) return 0;
+        const inUzs = amount * rates[from].rate;
+        return inUzs / rates[to].rate;
+      }, [amount, from, to, rates]);
+
+      return (
+        <div className="space-y-6 animate-fade">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-2xl font-bold">{t('currencyTitle')}</h2>
+              <p className="text-xs text-slate-500">{t('lastUpdated')}: {currency.updated || '...'}</p>
+            </div>
+            <button onClick={currency.reload} className="p-2.5 rounded-xl glass-card hover:bg-indigo-500/20">
+              <Icon name="refresh-cw" className={`w-4 h-4 ${currency.loading ? 'animate-spin' : ''}`} />
+            </button>
+          </div>
+
+          {/* Converter */}
+          <div className="glass-card rounded-3xl p-6">
+            <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-4 items-center">
+              <div className="space-y-2">
+                <label className="text-xs text-slate-500">{t('from')}</label>
+                <div className="flex gap-2">
+                  <input type="number" value={amount} onChange={e=>setAmount(Number(e.target.value))}
+                    className="flex-1 px-4 py-3 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 font-bold text-lg outline-none focus:border-indigo-500" />
+                  <select value={from} onChange={e=>setFrom(e.target.value)}
+                    className="px-3 py-3 rounded-xl bg-slate-100 dark:bg-surface border border-slate-200 dark:border-white/10 font-semibold outline-none">
+                    {codes.map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+              </div>
+              <button onClick={() => { setFrom(to); setTo(from); }}
+                className="p-3 rounded-full bg-indigo-600 text-white self-end md:self-center mx-auto hover:scale-105 transition">
+                <Icon name="arrow-left-right" className="w-5 h-5" />
+              </button>
+              <div className="space-y-2">
+                <label className="text-xs text-slate-500">{t('to')}</label>
+                <div className="flex gap-2">
+                  <input readOnly value={converted.toLocaleString(undefined,{maximumFractionDigits:2})}
+                    className="flex-1 px-4 py-3 rounded-xl bg-indigo-500/10 border border-indigo-500/30 font-bold text-lg outline-none" />
+                  <select value={to} onChange={e=>setTo(e.target.value)}
+                    className="px-3 py-3 rounded-xl bg-slate-100 dark:bg-surface border border-slate-200 dark:border-white/10 font-semibold outline-none">
+                    {codes.map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Rates Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {codes.filter(c => c !== 'UZS').map(c => (
+              <div key={c} className="glass-card rounded-2xl p-5 flex items-center justify-between">
+                <div>
+                  <div className="font-bold text-lg">{c}</div>
+                  <div className="text-xs text-slate-500">{rates[c].name}</div>
+                </div>
+                <div className="text-right">
+                  <div className="font-mono font-bold text-lg">{rates[c].rate.toLocaleString()}</div>
+                  <div className={`text-xs font-medium ${rates[c].diff >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+                    {rates[c].diff >= 0 ? '▲' : '▼'} {Math.abs(rates[c].diff)}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    // ==================== 8. MODULE: PERSONAL FINANCE ====================
+    function FinanceView() {
+      const { state, setState, t, toast } = useApp();
+      const [form, setForm] = useState({ type: 'expense', amount: '', category: 'Food', date: new Date().toISOString().slice(0,10), note: '' });
+      const categories = ['Salary','Freelance','Food','Transport','Bills','Shopping','Health','Other'];
+
+      const todayStr = new Date().toISOString().slice(0,10);
+      const totalInc = state.transactions.filter(x=>x.type==='income').reduce((a,b)=>a+Number(b.amount),0);
+      const totalExp = state.transactions.filter(x=>x.type==='expense').reduce((a,b)=>a+Number(b.amount),0);
+      const todayInc = state.transactions.filter(x=>x.type==='income' && x.date===todayStr).reduce((a,b)=>a+Number(b.amount),0);
+      const todayExp = state.transactions.filter(x=>x.type==='expense' && x.date===todayStr).reduce((a,b)=>a+Number(b.amount),0);
+      const balance = totalInc - totalExp;
+      const budgetPct = Math.min(100, Math.round((totalExp / (state.budget || 1)) * 100));
+      const goalPct = Math.min(100, Math.round((state.savingsGoal.current / (state.savingsGoal.target || 1)) * 100));
+
+      const addTx = (e) => {
+        e.preventDefault();
+        if (!form.amount || Number(form.amount) <= 0) return;
+        setState(s => ({ ...s, transactions: [{ id: Date.now()+'', ...form, amount: Number(form.amount) }, ...s.transactions] }));
+        setForm({ ...form, amount: '', note: '' });
+        toast(t('done'), 'success');
+      };
+
+      const exportCsv = () => {
+        const rows = [['Date','Type','Category','Amount','Note'], ...state.transactions.map(x=>[x.date,x.type,x.category,x.amount,`"${x.note||''}"`])];
+        const blob = new Blob([rows.map(r=>r.join(',')).join('\n')], { type: 'text/csv' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `omnihub-finance-${todayStr}.csv`;
+        a.click();
+        toast(t('exportCsv') + ' ✓', 'success');
+      };
+
+      return (
+        <div className="space-y-6 animate-fade">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-2xl font-bold">{t('financeTitle')}</h2>
+            <button onClick={exportCsv} className="px-4 py-2 rounded-xl glass-card text-sm font-medium flex items-center gap-2 hover:bg-indigo-500/20">
+              <Icon name="download" className="w-4 h-4" /> {t('exportCsv')}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="glass-card rounded-2xl p-4">
+              <div className="text-xs text-slate-500">{t('balance')}</div>
+              <div className="text-2xl font-bold mt-1">{balance.toLocaleString()}</div>
+            </div>
+            <div className="glass-card rounded-2xl p-4">
+              <div className="text-xs text-emerald-500">{t('todayIncome')}</div>
+              <div className="text-2xl font-bold mt-1 text-emerald-500">+{todayInc.toLocaleString()}</div>
+            </div>
+            <div className="glass-card rounded-2xl p-4">
+              <div className="text-xs text-rose-500">{t('todayExpense')}</div>
+              <div className="text-2xl font-bold mt-1 text-rose-500">-{todayExp.toLocaleString()}</div>
+            </div>
+            <div className="glass-card rounded-2xl p-4">
+              <div className="text-xs text-indigo-500">{t('netCashflow')}</div>
+              <div className="text-2xl font-bold mt-1">{(todayInc - todayExp).toLocaleString()}</div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <form onSubmit={addTx} className="glass-card rounded-2xl p-5 space-y-3">
+              <h3 className="font-semibold">{t('addTransaction')}</h3>
+              <div className="grid grid-cols-2 gap-2">
+                {['income','expense'].map(tp => (
+                  <button type="button" key={tp} onClick={() => setForm({...form, type:tp})}
+                    className={`py-2 rounded-xl text-xs font-bold capitalize transition ${form.type===tp ? (tp==='income'?'bg-emerald-600 text-white':'bg-rose-600 text-white') : 'bg-slate-100 dark:bg-white/5'}`}>
+                    {t(tp)}
+                  </button>
+                ))}
+              </div>
+              <input type="number" placeholder={t('amount')} value={form.amount} onChange={e=>setForm({...form, amount:e.target.value})}
+                className="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-sm outline-none" required />
+              <select value={form.category} onChange={e=>setForm({...form, category:e.target.value})}
+                className="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface border border-slate-200 dark:border-white/10 text-sm outline-none">
+                {categories.map(c => <option key={c}>{c}</option>)}
+              </select>
+              <input type="date" value={form.date} onChange={e=>setForm({...form, date:e.target.value})}
+                className="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-sm outline-none" />
+              <input placeholder={t('note')} value={form.note} onChange={e=>setForm({...form, note:e.target.value})}
+                className="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-sm outline-none" />
+              <button className="w-full py-2.5 rounded-xl bg-indigo-600 text-white font-semibold text-sm hover:bg-indigo-500 transition">{t('add')}</button>
+            </form>
+
+            <div className="lg:col-span-2 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="glass-card rounded-2xl p-4">
+                  <div className="flex justify-between text-xs mb-2">
+                    <span>{t('budgetLimit')}</span>
+                    <span className="font-bold">{budgetPct}%</span>
+                  </div>
+                  <div className="h-2.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
+                    <div className={`h-full rounded-full ${budgetPct>85?'bg-rose-500':'bg-indigo-500'}`} style={{width:`${budgetPct}%`}} />
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-1.5">{totalExp.toLocaleString()} / {state.budget.toLocaleString()} UZS</div>
+                </div>
+                <div className="glass-card rounded-2xl p-4">
+                  <div className="flex justify-between text-xs mb-2">
+                    <span>{state.savingsGoal.title}</span>
+                    <span className="font-bold">{goalPct}%</span>
+                  </div>
+                  <div className="h-2.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
+                    <div className="h-full rounded-full bg-emerald-500" style={{width:`${goalPct}%`}} />
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-1.5">{state.savingsGoal.current.toLocaleString()} / {state.savingsGoal.target.toLocaleString()} UZS</div>
+                </div>
+              </div>
+
+              <div className="glass-card rounded-2xl p-5 max-h-80 overflow-y-auto">
+                <div className="space-y-2">
+                  {state.transactions.map(tx => (
+                    <div key={tx.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-100/70 dark:bg-white/5 text-sm">
+                      <div>
+                        <div className="font-semibold">{tx.category} {tx.note && <span className="text-xs font-normal text-slate-500">— {tx.note}</span>}</div>
+                        <div className="text-xs text-slate-500">{tx.date}</div>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className={`font-bold font-mono ${tx.type==='income'?'text-emerald-500':'text-rose-500'}`}>
+                          {tx.type==='income'?'+':'-'}{Number(tx.amount).toLocaleString()}
+                        </span>
+                        <button onClick={() => setState(s=>({...s, transactions: s.transactions.filter(x=>x.id!==tx.id)}))}
+                          className="text-slate-400 hover:text-rose-500"><Icon name="trash-2" className="w-4 h-4" /></button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ==================== 9. MODULE: PRAYER TIMES ====================
+    function PrayerView({ prayer }) {
+      const { state, updateSettings, t } = useApp();
+      const [tick, setTick] = useState(0);
+      useEffect(() => { const id = setInterval(() => setTick(v=>v+1), 1000); return () => clearInterval(id); }, []);
+      const timings = prayer.data?.timings;
+      const nextP = getNextPrayerInfo(timings);
+      const list = [
+        { k:'Fajr', label: t('fajr') },
+        { k:'Sunrise', label: t('sunriseName') },
+        { k:'Dhuhr', label: t('dhuhr') },
+        { k:'Asr', label: t('asr') },
+        { k:'Maghrib', label: t('maghrib') },
+        { k:'Isha', label: t('isha') },
+      ];
+
+      return (
+        <div className="space-y-6 animate-fade">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-2xl font-bold">{t('prayerTitle')}</h2>
+              {prayer.data?.date?.hijri && (
+                <p className="text-sm text-indigo-400 mt-0.5">
+                  {prayer.data.date.hijri.day} {prayer.data.date.hijri.month.en} {prayer.data.date.hijri.year} AH
+                </p>
+              )}
+            </div>
+            <select value={state.settings.city.name}
+              onChange={e => {
+                const c = UZ_CITIES.find(x => x.name === e.target.value);
+                if (c) updateSettings({ city: c });
+              }}
+              className="px-4 py-2 rounded-xl glass-card font-semibold text-sm outline-none">
+              {UZ_CITIES.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
+            </select>
+          </div>
+
+          <div className="glass-card rounded-3xl p-8 text-center bg-gradient-to-br from-indigo-600/20 to-purple-600/10">
+            <div className="text-sm uppercase tracking-widest text-indigo-400 font-semibold">{t('nextPrayer')}: {nextP.name}</div>
+            <div className="text-5xl md:text-6xl font-mono font-bold tracking-tight mt-2">{nextP.countdown}</div>
+            <div className="text-sm text-slate-500 mt-2">{nextP.time}</div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
+            {list.map(p => {
+              const isNext = nextP.name === p.k;
+              return (
+                <div key={p.k} className={`glass-card rounded-2xl p-5 text-center ${isNext ? 'ring-2 ring-indigo-500 bg-indigo-500/10' : ''}`}>
+                  <div className="text-xs text-slate-500 font-medium">{p.label}</div>
+                  <div className="text-2xl font-mono font-bold mt-2">{timings?.[p.k] || '—'}</div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
+    // ==================== 10. MODULE: 7 PLAYABLE GAMES ====================
+    function SnakeGame() {
+      const { state, setState, t } = useApp();
+      const size = 14;
+      const [snake, setSnake] = useState([[7,7],[6,7]]);
+      const [food, setFood] = useState([10,7]);
+      const [dir, setDir] = useState([1,0]);
+      const [running, setRunning] = useState(false);
+      const [score, setScore] = useState(0);
+      const [over, setOver] = useState(false);
+      const dirRef = useRef(dir);
+      dirRef.current = dir;
+
+      useEffect(() => {
+        const onKey = (e) => {
+          const map = { ArrowUp:[0,-1], ArrowDown:[0,1], ArrowLeft:[-1,0], ArrowRight:[1,0] };
+          if (map[e.key]) {
+            e.preventDefault();
+            const [nx,ny] = map[e.key];
+            if (nx !== -dirRef.current[0] || ny !== -dirRef.current[1]) setDir([nx,ny]);
+          }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+      }, []);
+
+      useEffect(() => {
+        if (!running || over) return;
+        const id = setInterval(() => {
+          setSnake(prev => {
+            const head = [prev[0][0] + dirRef.current[0], prev[0][1] + dirRef.current[1]];
+            if (head[0]<0 || head[1]<0 || head[0]>=size || head[1]>=size || prev.some(p=>p[0]===head[0]&&p[1]===head[1])) {
+              setOver(true); setRunning(false);
+              return prev;
+            }
+            const next = [head, ...prev];
+            if (head[0]===food[0] && head[1]===food[1]) {
+              setScore(sc => {
+                const n = sc + 10;
+                if (n > state.highScores.snake) setState(s=>({...s, highScores:{...s.highScores, snake:n}}));
+                return n;
+              });
+              setFood([Math.floor(Math.random()*size), Math.floor(Math.random()*size)]);
+            } else next.pop();
+            return next;
+          });
+        }, 150);
+        return () => clearInterval(id);
+      }, [running, over, food]);
+
+      const restart = () => { setSnake([[7,7],[6,7]]); setDir([1,0]); setScore(0); setOver(false); setRunning(true); };
+
+      return (
+        <div className="flex flex-col items-center gap-4">
+          <div className="flex gap-6 text-sm font-bold">
+            <span>{t('score')}: {score}</span>
+            <span className="text-indigo-400">{t('highScore')}: {state.highScores.snake}</span>
+          </div>
+          <div className="grid gap-0.5 p-2 rounded-2xl bg-slate-900 border border-white/10" style={{ gridTemplateColumns: `repeat(${size}, 18px)` }}>
+            {Array.from({ length: size*size }).map((_, i) => {
+              const x = i % size, y = Math.floor(i / size);
+              const isS = snake.some(p => p[0]===x && p[1]===y);
+              const isF = food[0]===x && food[1]===y;
+              return <div key={i} className={`w-[18px] h-[18px] rounded-sm ${isS ? 'bg-emerald-400' : isF ? 'bg-rose-500 rounded-full' : 'bg-white/5'}`} />;
+            })}
+          </div>
+          <div className="flex gap-2">
+            <button onClick={() => running ? setRunning(false) : (over ? restart() : setRunning(true))}
+              className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold">
+              {over ? t('reset') : running ? t('pause') : t('start')}
+            </button>
+          </div>
+          <div className="grid grid-cols-3 gap-1 sm:hidden">
+            <div />
+            <button onClick={()=>setDir([0,-1])} className="p-3 rounded-lg bg-white/10">↑</button>
+            <div />
+            <button onClick={()=>setDir([-1,0])} className="p-3 rounded-lg bg-white/10">←</button>
+            <button onClick={()=>setDir([0,1])} className="p-3 rounded-lg bg-white/10">↓</button>
+            <button onClick={()=>setDir([1,0])} className="p-3 rounded-lg bg-white/10">→</button>
+          </div>
+        </div>
+      );
+    }
+
+    function Game2048() {
+      const { state, setState, t } = useApp();
+      const empty = () => Array(16).fill(0);
+      const addRand = (b) => {
+        const idx = b.map((v,i)=>v===0?i:-1).filter(i=>i>=0);
+        if (!idx.length) return b;
+        const nb = [...b];
+        nb[idx[Math.floor(Math.random()*idx.length)]] = Math.random() < 0.9 ? 2 : 4;
+        return nb;
+      };
+      const [board, setBoard] = useState(() => addRand(addRand(empty())));
+      const [score, setScore] = useState(0);
+
+      const slide = (row) => {
+        let arr = row.filter(v => v);
+        let gained = 0;
+        for (let i=0; i<arr.length-1; i++) {
+          if (arr[i]===arr[i+1]) { arr[i]*=2; gained+=arr[i]; arr[i+1]=0; }
+        }
+        arr = arr.filter(v => v);
+        while (arr.length<4) arr.push(0);
+        return { arr, gained };
+      };
+
+      const move = (dir) => {
+        let nb = [...board], total = 0;
+        for (let i=0; i<4; i++) {
+          let line = [];
+          for (let j=0; j<4; j++) {
+            const idx = dir==='L' ? i*4+j : dir==='R' ? i*4+(3-j) : dir==='U' ? j*4+i : (3-j)*4+i;
+            line.push(nb[idx]);
+          }
+          const { arr, gained } = slide(line);
+          total += gained;
+          for (let j=0; j<4; j++) {
+            const idx = dir==='L' ? i*4+j : dir==='R' ? i*4+(3-j) : dir==='U' ? j*4+i : (3-j)*4+i;
+            nb[idx] = arr[j];
+          }
+        }
+        if (JSON.stringify(nb) !== JSON.stringify(board)) {
+          setBoard(addRand(nb));
+          setScore(sc => {
+            const n = sc + total;
+            if (n > state.highScores.game2048) setState(s=>({...s, highScores:{...s.highScores, game2048:n}}));
+            return n;
+          });
+        }
+      };
+
+      useEffect(() => {
+        const onKey = (e) => {
+          if (e.key==='ArrowLeft') move('L');
+          if (e.key==='ArrowRight') move('R');
+          if (e.key==='ArrowUp') move('U');
+          if (e.key==='ArrowDown') move('D');
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+      });
+
+      const color = (v) => ({
+        0:'bg-white/5', 2:'bg-slate-200 text-slate-900', 4:'bg-amber-100 text-slate-900',
+        8:'bg-orange-400 text-white', 16:'bg-orange-500 text-white', 32:'bg-rose-500 text-white',
+        64:'bg-rose-600 text-white', 128:'bg-yellow-400 text-slate-900', 256:'bg-yellow-500 text-white',
+        512:'bg-indigo-500 text-white', 1024:'bg-purple-600 text-white', 2048:'bg-emerald-500 text-white'
+      }[v] || 'bg-indigo-600 text-white');
+
+      return (
+        <div className="flex flex-col items-center gap-4">
+          <div className="flex gap-6 text-sm font-bold">
+            <span>{t('score')}: {score}</span>
+            <span className="text-indigo-400">{t('highScore')}: {state.highScores.game2048}</span>
+          </div>
+          <div className="grid grid-cols-4 gap-2 p-3 rounded-2xl bg-slate-900 border border-white/10">
+            {board.map((v,i) => (
+              <div key={i} className={`w-14 h-14 sm:w-16 sm:h-16 rounded-xl flex items-center justify-center font-bold text-lg ${color(v)}`}>
+                {v || ''}
+              </div>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <button onClick={()=>move('L')} className="px-3 py-2 rounded-lg bg-white/10">←</button>
+            <button onClick={()=>move('U')} className="px-3 py-2 rounded-lg bg-white/10">↑</button>
+            <button onClick={()=>move('D')} className="px-3 py-2 rounded-lg bg-white/10">↓</button>
+            <button onClick={()=>move('R')} className="px-3 py-2 rounded-lg bg-white/10">→</button>
+            <button onClick={()=>{setBoard(addRand(addRand(empty()))); setScore(0);}} className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-bold">{t('reset')}</button>
+          </div>
+        </div>
+      );
+    }
+
+    function TicTacToeGame() {
+      const { t } = useApp();
+      const [b, setB] = useState(Array(9).fill(null));
+      const [xTurn, setXTurn] = useState(true);
+      const [vsAi, setVsAi] = useState(true);
+      const winLines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+      const winner = winLines.map(([a,c,d]) => b[a] && b[a]===b[c] && b[a]===b[d] ? b[a] : null).find(Boolean);
+      const full = b.every(Boolean);
+
+      const play = (i) => {
+        if (b[i] || winner) return;
+        const nb = [...b]; nb[i] = xTurn ? 'X' : 'O';
+        setB(nb);
+        if (vsAi && xTurn && !winLines.some(([a,c,d])=>nb[a]&&nb[a]===nb[c]&&nb[a]===nb[d])) {
+          const empty = nb.map((v,idx)=>v?null:idx).filter(v=>v!==null);
+          if (empty.length) {
+            setTimeout(() => {
+              const pick = empty[Math.floor(Math.random()*empty.length)];
+              const nb2 = [...nb]; nb2[pick] = 'O';
+              setB(nb2);
+            }, 250);
+          }
+        } else setXTurn(!xTurn);
+      };
+
+      return (
+        <div className="flex flex-col items-center gap-4">
+          <div className="flex gap-2">
+            <button onClick={()=>{setVsAi(true); setB(Array(9).fill(null)); setXTurn(true);}} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${vsAi?'bg-indigo-600 text-white':'bg-white/10'}`}>vs AI</button>
+            <button onClick={()=>{setVsAi(false); setB(Array(9).fill(null)); setXTurn(true);}} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${!vsAi?'bg-indigo-600 text-white':'bg-white/10'}`}>2 Players</button>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {b.map((v,i) => (
+              <button key={i} onClick={() => play(i)}
+                className="w-20 h-20 rounded-2xl bg-slate-100 dark:bg-white/5 hover:bg-indigo-500/20 text-3xl font-bold flex items-center justify-center border border-white/10">
+                <span className={v==='X'?'text-blue-400':'text-rose-400'}>{v}</span>
+              </button>
+            ))}
+          </div>
+          <div className="text-sm font-bold">{winner ? `${winner} ${t('youWin')}` : full ? t('draw') : `${xTurn?'X':'O'}`}</div>
+          <button onClick={()=>{setB(Array(9).fill(null)); setXTurn(true);}} className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">{t('reset')}</button>
+        </div>
+      );
+    }
+
+    function MemoryGame() {
+      const { t } = useApp();
+      const emojis = ['🚀','🎯','💎','🔥','⚡','🎧','🌙','🎮'];
+      const makeDeck = () => [...emojis, ...emojis].sort(() => Math.random()-0.5).map((e,i)=>({ id:i, e, flipped:false, matched:false }));
+      const [cards, setCards] = useState(makeDeck);
+      const [sel, setSel] = useState([]);
+      const [moves, setMoves] = useState(0);
+
+      const flip = (i) => {
+        if (sel.length===2 || cards[i].flipped || cards[i].matched) return;
+        const nc = cards.map((c,idx)=>idx===i?{...c,flipped:true}:c);
+        setCards(nc);
+        const ns = [...sel, i];
+        setSel(ns);
+        if (ns.length===2) {
+          setMoves(m=>m+1);
+          const [a,b] = ns;
+          if (nc[a].e === nc[b].e) {
+            setTimeout(()=>{ setCards(prev=>prev.map((c,idx)=>idx===a||idx===b?{...c,matched:true}:c)); setSel([]); }, 400);
+          } else {
+            setTimeout(()=>{ setCards(prev=>prev.map((c,idx)=>idx===a||idx===b?{...c,flipped:false}:c)); setSel([]); }, 700);
+          }
+        }
+      };
+
+      return (
+        <div className="flex flex-col items-center gap-4">
+          <div className="text-sm font-bold">{t('moves')}: {moves}</div>
+          <div className="grid grid-cols-4 gap-2">
+            {cards.map((c,i) => (
+              <button key={c.id} onClick={()=>flip(i)}
+                className={`w-16 h-16 rounded-xl text-2xl flex items-center justify-center transition ${c.flipped||c.matched?'bg-indigo-600/30 border-indigo-400':'bg-white/10'} border border-white/10`}>
+                {c.flipped || c.matched ? c.e : '?'}
+              </button>
+            ))}
+          </div>
+          <button onClick={()=>{setCards(makeDeck()); setMoves(0); setSel([]);}} className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">{t('reset')}</button>
+        </div>
+      );
+    }
+
+    function MinesweeperGame() {
+      const { t } = useApp();
+      const size = 6, mines = 6;
+      const init = () => {
+        const grid = Array(size*size).fill(0).map(()=>({ mine:false, open:false, flag:false, count:0 }));
+        let placed = 0;
+        while (placed < mines) {
+          const idx = Math.floor(Math.random()*size*size);
+          if (!grid[idx].mine) { grid[idx].mine = true; placed++; }
+        }
+        for (let i=0; i<size*size; i++) {
+          if (grid[i].mine) continue;
+          const x=i%size, y=Math.floor(i/size);
+          let c=0;
+          for (let dx=-1; dx<=1; dx++) for (let dy=-1; dy<=1; dy++) {
+            const nx=x+dx, ny=y+dy;
+            if (nx>=0&&ny>=0&&nx<size&&ny<size&&grid[ny*size+nx].mine) c++;
+          }
+          grid[i].count = c;
+        }
+        return grid;
+      };
+      const [grid, setGrid] = useState(init);
+      const [flagMode, setFlagMode] = useState(false);
+      const [over, setOver] = useState(false);
+
+      const click = (i) => {
+        if (over || grid[i].open) return;
+        const ng = grid.map(c=>({...c}));
+        if (flagMode) { ng[i].flag = !ng[i].flag; setGrid(ng); return; }
+        if (ng[i].flag) return;
+        ng[i].open = true;
+        if (ng[i].mine) { ng.forEach(c=>{ if (c.mine) c.open=true; }); setOver(true); }
+        setGrid(ng);
+      };
+
+      return (
+        <div className="flex flex-col items-center gap-4">
+          <div className="flex gap-2">
+            <button onClick={()=>setFlagMode(!flagMode)} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${flagMode?'bg-amber-500 text-white':'bg-white/10'}`}>🚩 {t('flagMode')}</button>
+            <button onClick={()=>{setGrid(init()); setOver(false);}} className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold">{t('reset')}</button>
+          </div>
+          <div className="grid grid-cols-6 gap-1">
+            {grid.map((c,i) => (
+              <button key={i} onClick={()=>click(i)}
+                className={`w-10 h-10 rounded-lg font-bold text-sm flex items-center justify-center ${c.open ? (c.mine?'bg-rose-600 text-white':'bg-white/20') : 'bg-white/5 hover:bg-white/10'}`}>
+                {c.open ? (c.mine ? '💣' : c.count || '') : (c.flag ? '🚩' : '')}
+              </button>
+            ))}
+          </div>
+          {over && <div className="text-rose-400 font-bold text-sm">{t('gameOver')}</div>}
+        </div>
+      );
+    }
+
+    function RpsGame() {
+      const { state, setState, t } = useApp();
+      const opts = [{ id:'rock', e:'✊' }, { id:'paper', e:'✋' }, { id:'scissors', e:'✌️' }];
+      const [res, setRes] = useState(null);
+      const [streak, setStreak] = useState(0);
+
+      const play = (pick) => {
+        const ai = opts[Math.floor(Math.random()*3)];
+        let outcome = 'draw';
+        if (pick.id !== ai.id) {
+          if ((pick.id==='rock'&&ai.id==='scissors')||(pick.id==='paper'&&ai.id==='rock')||(pick.id==='scissors'&&ai.id==='paper')) outcome='win';
+          else outcome='lose';
+        }
+        setRes({ p: pick.e, ai: ai.e, outcome });
+        if (outcome==='win') {
+          setStreak(s => {
+            const n = s + 1;
+            if (n > state.highScores.rpsStreak) setState(st=>({...st, highScores:{...st.highScores, rpsStreak:n}}));
+            return n;
+          });
+        } else if (outcome==='lose') setStreak(0);
+      };
+
+      return (
+        <div className="flex flex-col items-center gap-4">
+          <div className="text-sm font-bold">{t('streak')}: {streak} | {t('highScore')}: {state.highScores.rpsStreak}</div>
+          <div className="flex gap-3">
+            {opts.map(o => (
+              <button key={o.id} onClick={()=>play(o)} className="w-20 h-20 rounded-2xl bg-white/10 hover:bg-indigo-500/30 text-4xl transition active:scale-95">{o.e}</button>
+            ))}
+          </div>
+          {res && (
+            <div className="text-center p-4 rounded-2xl bg-white/5 border border-white/10 w-full max-w-xs">
+              <div className="text-3xl">{res.p} vs {res.ai}</div>
+              <div className="font-bold mt-2">{res.outcome==='win'?t('youWin'):res.outcome==='lose'?t('youLose'):t('draw')}</div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    function SudokuGame() {
+      const { t, toast } = useApp();
+      const base = [
+        [5,3,0,0,7,0,0,0,0],[6,0,0,1,9,5,0,0,0],[0,9,8,0,0,0,0,6,0],
+        [8,0,0,0,6,0,0,0,3],[4,0,0,8,0,3,0,0,1],[7,0,0,0,2,0,0,0,6],
+        [0,6,0,0,0,0,2,8,0],[0,0,0,4,1,9,0,0,5],[0,0,0,0,8,0,0,7,9]
+      ];
+      const sol = [
+        [5,3,4,6,7,8,9,1,2],[6,7,2,1,9,5,3,4,8],[1,9,8,3,4,2,5,6,7],
+        [8,5,9,7,6,1,4,2,3],[4,2,6,8,5,3,7,9,1],[7,1,3,9,2,4,8,5,6],
+        [9,6,1,5,3,7,2,8,4],[2,8,7,4,1,9,6,3,5],[3,4,5,2,8,6,1,7,9]
+      ];
+      const [grid, setGrid] = useState(base.map(r=>[...r]));
+
+      const check = () => {
+        const ok = grid.every((r,i)=>r.every((v,j)=>v===sol[i][j]));
+        toast(ok ? t('youWin') : 'Keep trying!', ok ? 'success' : 'error');
+      };
+      const hint = () => {
+        for (let i=0; i<9; i++) for (let j=0; j<9; j++) {
+          if (grid[i][j] === 0) {
+            const ng = grid.map(r=>[...r]); ng[i][j] = sol[i][j];
+            setGrid(ng); return;
+          }
+        }
+      };
+
+      return (
+        <div className="flex flex-col items-center gap-4">
+          <div className="grid grid-cols-9 gap-0.5 p-2 rounded-xl bg-slate-900 border border-white/10">
+            {grid.map((row,i)=>row.map((val,j)=>{
+              const fixed = base[i][j] !== 0;
+              return (
+                <input key={`${i}-${j}`} maxLength={1} value={val||''} readOnly={fixed}
+                  onChange={e=>{
+                    const n = parseInt(e.target.value) || 0;
+                    if (n>=0 && n<=9) { const ng = grid.map(r=>[...r]); ng[i][j]=n; setGrid(ng); }
+                  }}
+                  className={`w-7 h-7 sm:w-9 sm:h-9 text-center font-bold text-xs sm:text-sm rounded outline-none ${fixed?'bg-white/15 text-slate-300':'bg-white/5 text-indigo-300 focus:bg-indigo-500/30'} ${(j+1)%3===0&&j<8?'mr-1':''} ${(i+1)%3===0&&i<8?'mb-1':''}`} />
+              );
+            }))}
+          </div>
+          <div className="flex gap-2">
+            <button onClick={check} className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Check</button>
+            <button onClick={hint} className="px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold">{t('hint')}</button>
+            <button onClick={()=>setGrid(base.map(r=>[...r]))} className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">{t('reset')}</button>
+          </div>
+        </div>
+      );
+    }
+
+    function GamesView() {
+      const { t } = useApp();
+      const [g, setG] = useState('snake');
+      const tabs = [
+        { id:'snake', label:'Snake' },
+        { id:'2048', label:'2048' },
+        { id:'ttt', label:'Tic Tac Toe' },
+        { id:'memory', label:'Memory' },
+        { id:'mine', label:'Minesweeper' },
+        { id:'rps', label:'RPS' },
+        { id:'sudoku', label:'Sudoku' },
+      ];
+      return (
+        <div className="space-y-6 animate-fade">
+          <h2 className="text-2xl font-bold">{t('gamesTitle')}</h2>
+          <div className="flex flex-wrap gap-2">
+            {tabs.map(tb => (
+              <button key={tb.id} onClick={()=>setG(tb.id)}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition ${g===tb.id?'bg-indigo-600 text-white':'glass-card hover:bg-white/10'}`}>
+                {tb.label}
+              </button>
+            ))}
+          </div>
+          <div className="glass-card rounded-3xl p-6 min-h-[360px] flex items-center justify-center">
+            {g==='snake' && <SnakeGame />}
+            {g==='2048' && <Game2048 />}
+            {g==='ttt' && <TicTacToeGame />}
+            {g==='memory' && <MemoryGame />}
+            {g==='mine' && <MinesweeperGame />}
+            {g==='rps' && <RpsGame />}
+            {g==='sudoku' && <SudokuGame />}
+          </div>
+        </div>
+      );
+    }
+
+    // ==================== 11. MODULE: PRODUCTIVITY SUITE ====================
+    function ProductivityView() {
+      const { state, setState, t, toast } = useApp();
+      const [sub, setSub] = useState('tasks');
+      // Tasks
+      const [taskText, setTaskText] = useState('');
+      const [prio, setPrio] = useState('medium');
+      // Notes
+      const [noteId, setNoteId] = useState(state.notes[0]?.id || '');
+      const activeNote = state.notes.find(n=>n.id===noteId) || state.notes[0];
+      // Timers
+      const [pomoSec, setPomoSec] = useState(25*60);
+      const [pomoRun, setPomoRun] = useState(false);
+      // Calculator
+      const [calc, setCalc] = useState('0');
+      // Password
+      const [pw, setPw] = useState('');
+      const [pwLen, setPwLen] = useState(16);
+      // Word count
+      const [wcText, setWcText] = useState('');
+
+      useEffect(() => {
+        if (!pomoRun) return;
+        const id = setInterval(() => setPomoSec(s => {
+          if (s <= 1) { setPomoRun(false); toast('Pomodoro done! 🎉', 'success'); return 25*60; }
+          return s - 1;
+        }), 1000);
+        return () => clearInterval(id);
+      }, [pomoRun]);
+
+      const genPw = () => {
+        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
+        let res = '';
+        for (let i=0; i<pwLen; i++) res += chars[Math.floor(Math.random()*chars.length)];
+        setPw(res);
+      };
+
+      return (
+        <div className="space-y-6 animate-fade">
+          <h2 className="text-2xl font-bold">{t('prodTitle')}</h2>
+          <div className="flex flex-wrap gap-2">
+            {['tasks','notes','timers','habits','utilities'].map(k => (
+              <button key={k} onClick={()=>setSub(k)}
+                className={`px-4 py-2 rounded-xl text-xs font-bold ${sub===k?'bg-indigo-600 text-white':'glass-card'}`}>
+                {t(k)}
+              </button>
+            ))}
+          </div>
+
+          {sub==='tasks' && (
+            <div className="glass-card rounded-2xl p-5 space-y-4">
+              <div className="flex gap-2">
+                <input value={taskText} onChange={e=>setTaskText(e.target.value)} placeholder={`${t('add')}...`}
+                  className="flex-1 px-3 py-2 rounded-xl bg-slate-100 dark:bg-white/5 border border-white/10 text-sm outline-none" />
+                <select value={prio} onChange={e=>setPrio(e.target.value)} className="px-2 py-2 rounded-xl bg-slate-100 dark:bg-surface text-xs">
+                  <option value="high">High</option><option value="medium">Med</option><option value="low">Low</option>
+                </select>
+                <button onClick={()=>{
+                  if (!taskText.trim()) return;
+                  setState(s=>({...s, tasks:[{id:Date.now()+'',title:taskText,priority:prio,due:new Date().toISOString().slice(0,10),done:false},...s.tasks]}));
+                  setTaskText('');
+                }} className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-bold">+</button>
+              </div>
+              <div className="space-y-2">
+                {state.tasks.map(tk => (
+                  <div key={tk.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-100/70 dark:bg-white/5">
+                    <label className="flex items-center gap-3 cursor-pointer">
+                      <input type="checkbox" checked={tk.done}
+                        onChange={()=>setState(s=>({...s, tasks:s.tasks.map(x=>x.id===tk.id?{...x,done:!x.done}:x)}))} />
+                      <span className={`text-sm ${tk.done?'line-through text-slate-400':''}`}>{tk.title}</span>
+                      <span className={`text-[10px] px-2 py-0.5 rounded-full ${tk.priority==='high'?'bg-rose-500/20 text-rose-400':tk.priority==='medium'?'bg-amber-500/20 text-amber-400':'bg-slate-500/20 text-slate-400'}`}>{tk.priority}</span>
+                    </label>
+                    <button onClick={()=>setState(s=>({...s, tasks:s.tasks.filter(x=>x.id!==tk.id)}))} className="text-slate-400 hover:text-rose-500">
+                      <Icon name="trash-2" className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {sub==='notes' && activeNote && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="glass-card rounded-2xl p-4 space-y-2">
+                <input value={activeNote.title}
+                  onChange={e=>setState(s=>({...s, notes:s.notes.map(n=>n.id===activeNote.id?{...n,title:e.target.value}:n)}))}
+                  className="w-full font-bold bg-transparent outline-none text-lg" />
+                <textarea rows={10} value={activeNote.content}
+                  onChange={e=>setState(s=>({...s, notes:s.notes.map(n=>n.id===activeNote.id?{...n,content:e.target.value}:n)}))}
+                  className="w-full bg-slate-100 dark:bg-white/5 p-3 rounded-xl text-sm font-mono outline-none resize-none" />
+              </div>
+              <div className="glass-card rounded-2xl p-5 prose dark:prose-invert max-w-none text-sm whitespace-pre-wrap">
+                <div className="text-xs text-indigo-400 font-bold mb-2">LIVE PREVIEW</div>
+                {activeNote.content}
+              </div>
+            </div>
+          )}
+
+          {sub==='timers' && (
+            <div className="glass-card rounded-3xl p-8 text-center">
+              <div className="text-xs uppercase tracking-widest text-indigo-400 font-bold">{t('pomodoro')}</div>
+              <div className="text-6xl font-mono font-bold my-4">
+                {String(Math.floor(pomoSec/60)).padStart(2,'0')}:{String(pomoSec%60).padStart(2,'0')}
+              </div>
+              <div className="flex justify-center gap-3">
+                <button onClick={()=>setPomoRun(!pomoRun)} className="px-6 py-2.5 rounded-xl bg-indigo-600 text-white font-bold">
+                  {pomoRun ? t('pause') : t('start')}
+                </button>
+                <button onClick={()=>{setPomoRun(false); setPomoSec(25*60);}} className="px-6 py-2.5 rounded-xl bg-white/10 font-bold">{t('reset')}</button>
+              </div>
+            </div>
+          )}
+
+          {sub==='habits' && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {state.habits.map(h => {
+                const today = new Date().toISOString().slice(0,10);
+                const done = h.lastDone === today;
+                return (
+                  <div key={h.id} className="glass-card rounded-2xl p-5 flex flex-col justify-between gap-4">
+                    <div>
+                      <div className="font-bold">{h.name}</div>
+                      <div className="text-xs text-amber-400 mt-1">🔥 {t('streak')}: {h.streak}</div>
+                    </div>
+                    <button onClick={()=>{
+                      if (done) return;
+                      setState(s=>({...s, habits:s.habits.map(x=>x.id===h.id?{...x, streak:x.streak+1, lastDone:today}:x)}));
+                      toast('Habit checked! 🔥', 'success');
+                    }} className={`py-2 rounded-xl text-xs font-bold ${done?'bg-emerald-500/20 text-emerald-400':'bg-indigo-600 text-white'}`}>
+                      {done ? '✓ ' + t('done') : 'Check-in'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {sub==='utilities' && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {/* Calculator */}
+              <div className="glass-card rounded-2xl p-4 space-y-3">
+                <div className="text-xs font-bold text-slate-500">Calculator</div>
+                <div className="p-3 rounded-xl bg-slate-900 text-white font-mono text-right text-xl truncate">{calc}</div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {['7','8','9','/','4','5','6','*','1','2','3','-','0','.','=','+'].map(k => (
+                    <button key={k} onClick={()=>{
+                      if (k==='=') { try { setCalc(String(Function(`return (${calc})`)())); } catch { setCalc('Err'); } }
+                      else setCalc(c => c==='0'||c==='Err' ? k : c+k);
+                    }} className="p-2.5 rounded-lg bg-slate-200 dark:bg-white/10 font-bold text-sm hover:bg-indigo-500/30">{k}</button>
+                  ))}
+                  <button onClick={()=>setCalc('0')} className="col-span-4 p-2 rounded-lg bg-rose-500/20 text-rose-400 text-xs font-bold">C</button>
+                </div>
+              </div>
+              {/* Password Gen */}
+              <div className="glass-card rounded-2xl p-4 space-y-3">
+                <div className="text-xs font-bold text-slate-500">Password Generator</div>
+                <div className="p-3 rounded-xl bg-slate-100 dark:bg-white/5 font-mono text-xs break-all min-h-[44px]">{pw || '—'}</div>
+                <input type="range" min="8" max="32" value={pwLen} onChange={e=>setPwLen(Number(e.target.value))} className="w-full" />
+                <div className="flex gap-2">
+                  <button onClick={genPw} className="flex-1 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Generate ({pwLen})</button>
+                  {pw && <button onClick={()=>{navigator.clipboard.writeText(pw); toast(t('copied'),'success');}} className="px-3 py-2 rounded-xl bg-white/10 text-xs">{t('copy')}</button>}
+                </div>
+              </div>
+              {/* Word Counter */}
+              <div className="glass-card rounded-2xl p-4 space-y-3">
+                <div className="text-xs font-bold text-slate-500">Word Counter</div>
+                <textarea rows={4} value={wcText} onChange={e=>setWcText(e.target.value)}
+                  className="w-full p-2.5 rounded-xl bg-slate-100 dark:bg-white/5 text-xs outline-none resize-none" />
+                <div className="flex justify-between text-xs font-bold text-indigo-400">
+                  <span>Words: {wcText.trim() ? wcText.trim().split(/\s+/).length : 0}</span>
+                  <span>Chars: {wcText.length}</span>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // ==================== 12. MODULE: EDUCATION CENTER ====================
+    function EducationView() {
+      const { state, setState, t } = useApp();
+      const [sub, setSub] = useState('english');
+      const cards = [
+        { en:'Resilient', uz:'Bardoshli, chidamli', ex:'She is resilient in tough times.' },
+        { en:'Ubiquitous', uz:'Hamma joyda uchraydigan', ex:'Smartphones are ubiquitous.' },
+        { en:'Pragmatic', uz:'Amaliy yondashuvchi', ex:'We need a pragmatic solution.' },
+        { en:'Ephemeral', uz:"Qisqa umrli, o'tkinchi", ex:'Trends are often ephemeral.' },
+      ];
+      const [cIdx, setCIdx] = useState(0);
+      const [flipped, setFlipped] = useState(false);
+
+      const kana = [
+        { c:'あ', r:'a' }, { c:'い', r:'i' }, { c:'う', r:'u' }, { c:'え', r:'e' }, { c:'お', r:'o' },
+        { c:'か', r:'ka' }, { c:'き', r:'ki' }, { c:'く', r:'ku' }, { c:'け', r:'ke' }, { c:'こ', r:'ko' },
+      ];
+
+      // Typing test
+      const sample = "OmniHub is a modern universal platform built for speed and productivity.";
+      const [typed, setTyped] = useState('');
+      const [startT, setStartT] = useState(null);
+      const wpm = useMemo(() => {
+        if (!startT || !typed.length) return 0;
+        const mins = (Date.now() - startT) / 60000;
+        return mins > 0 ? Math.round((typed.length / 5) / mins) : 0;
+      }, [typed, startT]);
+
+      return (
+        <div className="space-y-6 animate-fade">
+          <h2 className="text-2xl font-bold">{t('eduTitle')}</h2>
+          <div className="flex gap-2">
+            {['english','japanese','typingTest'].map(k => (
+              <button key={k} onClick={()=>setSub(k)} className={`px-4 py-2 rounded-xl text-xs font-bold ${sub===k?'bg-indigo-600 text-white':'glass-card'}`}>{t(k)}</button>
+            ))}
+          </div>
+
+          {sub==='english' && (
+            <div className="flex flex-col items-center gap-4">
+              <div onClick={()=>setFlipped(!flipped)} className={`flip-card w-full max-w-md h-56 cursor-pointer ${flipped?'flipped':''}`}>
+                <div className="flip-inner relative w-full h-full">
+                  <div className="flip-front absolute inset-0 glass-card rounded-3xl flex flex-col items-center justify-center p-6">
+                    <div className="text-3xl font-bold">{cards[cIdx].en}</div>
+                    <div className="text-xs text-slate-500 mt-3">{t('flipHint')}</div>
+                  </div>
+                  <div className="flip-back absolute inset-0 glass-card rounded-3xl flex flex-col items-center justify-center p-6 bg-indigo-600/20">
+                    <div className="text-2xl font-bold text-indigo-300">{cards[cIdx].uz}</div>
+                    <div className="text-xs text-slate-400 mt-2 italic">{cards[cIdx].ex}</div>
+                  </div>
+                </div>
+              </div>
+              <div className="flex gap-3">
+                <button onClick={()=>{setFlipped(false); setCIdx((cIdx-1+cards.length)%cards.length);}} className="px-4 py-2 rounded-xl glass-card text-sm">←</button>
+                <button onClick={()=>{setFlipped(false); setCIdx((cIdx+1)%cards.length);}} className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm">→</button>
+              </div>
+            </div>
+          )}
+
+          {sub==='japanese' && (
+            <div className="grid grid-cols-5 gap-3">
+              {kana.map(k => (
+                <div key={k.c} className="glass-card rounded-2xl p-5 text-center">
+                  <div className="text-4xl font-bold">{k.c}</div>
+                  <div className="text-xs text-indigo-400 font-bold mt-2">{k.r}</div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {sub==='typingTest' && (
+            <div className="glass-card rounded-2xl p-6 space-y-4">
+              <div className="p-4 rounded-xl bg-slate-100 dark:bg-white/5 font-mono text-sm">{sample}</div>
+              <input value={typed} onChange={e=>{
+                if (!startT) setStartT(Date.now());
+                setTyped(e.target.value);
+                if (e.target.value === sample && wpm > state.highScores.typingWpm) {
+                  setState(s=>({...s, highScores:{...s.highScores, typingWpm:wpm}}));
+                }
+              }} placeholder="Start typing..."
+                className="w-full p-3 rounded-xl bg-white dark:bg-surface border border-white/10 font-mono text-sm outline-none focus:border-indigo-500" />
+              <div className="flex justify-between text-sm font-bold">
+                <span className="text-indigo-400">WPM: {wpm}</span>
+                <span>{t('highScore')}: {state.highScores.typingWpm}</span>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // ==================== 13. MODULE: DEV TOOLS ====================
+    function DevToolsView() {
+      const { t, toast } = useApp();
+      const [ghUser, setGhUser] = useState('torvalds');
+      const [ghData, setGhData] = useState(null);
+      const [news, setNews] = useState([]);
+      const [jsonTxt, setJsonTxt] = useState('{"hello":"omnihub"}');
+      const [c1, setC1] = useState('#3b82f6');
+      const [c2, setC2] = useState('#8b5cf6');
+
+      const fetchGh = async () => {
+        try {
+          const r = await fetch(`https://api.github.com/users/${ghUser}`);
+          if (!r.ok) throw new Error();
+          setGhData(await r.json());
+        } catch { toast('GitHub user not found', 'error'); }
+      };
+
+      useEffect(() => {
+        fetch('https://api.rss2json.com/v1/api.json?rss_url=https://feeds.bbci.co.uk/news/technology/rss.xml')
+          .then(r=>r.json()).then(j=>setNews(j.items?.slice(0,6)||[])).catch(()=>{});
+      }, []);
+
+      return (
+        <div className="space-y-6 animate-fade">
+          <h2 className="text-2xl font-bold">{t('devTitle')}</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* GitHub Viewer */}
+            <div className="glass-card rounded-2xl p-5 space-y-3">
+              <div className="font-semibold text-sm">{t('githubViewer')}</div>
+              <div className="flex gap-2">
+                <input value={ghUser} onChange={e=>setGhUser(e.target.value)} className="flex-1 px-3 py-2 rounded-xl bg-slate-100 dark:bg-white/5 text-sm outline-none" />
+                <button onClick={fetchGh} className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Fetch</button>
+              </div>
+              {ghData && (
+                <div className="flex items-center gap-3 p-3 rounded-xl bg-white/5">
+                  <img src={ghData.avatar_url} className="w-12 h-12 rounded-full" />
+                  <div>
+                    <div className="font-bold">{ghData.name || ghData.login}</div>
+                    <div className="text-xs text-slate-400">Repos: {ghData.public_repos} • Followers: {ghData.followers}</div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Gradient Generator */}
+            <div className="glass-card rounded-2xl p-5 space-y-3">
+              <div className="font-semibold text-sm">{t('gradientGen')}</div>
+              <div className="h-20 rounded-xl" style={{ background: `linear-gradient(135deg, ${c1}, ${c2})` }} />
+              <div className="flex gap-2 items-center">
+                <input type="color" value={c1} onChange={e=>setC1(e.target.value)} />
+                <input type="color" value={c2} onChange={e=>setC2(e.target.value)} />
+                <button onClick={()=>{navigator.clipboard.writeText(`background: linear-gradient(135deg, ${c1}, ${c2});`); toast(t('copied'),'success');}}
+                  className="ml-auto px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold">{t('copy')} CSS</button>
+              </div>
+            </div>
+
+            {/* JSON Formatter */}
+            <div className="glass-card rounded-2xl p-5 space-y-3 md:col-span-2">
+              <div className="flex justify-between items-center">
+                <span className="font-semibold text-sm">{t('jsonTool')}</span>
+                <button onClick={()=>{
+                  try { setJsonTxt(JSON.stringify(JSON.parse(jsonTxt), null, 2)); toast('Formatted ✓','success'); }
+                  catch { toast('Invalid JSON','error'); }
+                }} className="px-3 py-1 rounded-lg bg-indigo-600 text-white text-xs font-bold">Format</button>
+              </div>
+              <textarea rows={4} value={jsonTxt} onChange={e=>setJsonTxt(e.target.value)}
+                className="w-full p-3 rounded-xl bg-slate-100 dark:bg-white/5 font-mono text-xs outline-none" />
+            </div>
+          </div>
+
+          {/* Tech News */}
+          <div className="glass-card rounded-2xl p-5">
+            <h3 className="font-semibold mb-3">{t('techNews')}</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+              {news.length ? news.map((n,i) => (
+                <a key={i} href={n.link} target="_blank" rel="noreferrer" className="p-3 rounded-xl bg-slate-100/70 dark:bg-white/5 hover:bg-indigo-500/10 transition">
+                  <div className="font-semibold text-xs line-clamp-2">{n.title}</div>
+                  <div className="text-[10px] text-slate-500 mt-1">{new Date(n.pubDate).toLocaleDateString()}</div>
+                </a>
+              )) : <div className="text-xs text-slate-500">{t('loading')}</div>}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ==================== 14. MODULE: SETTINGS ====================
+    function SettingsView() {
+      const { state, setState, updateSettings, t, toast } = useApp();
+      const [resetModal, setResetModal] = useState(false);
+
+      const exportJson = () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `omnihub-backup.json`;
+        a.click();
+        toast(t('export') + ' ✓', 'success');
+      };
+
+      const importJson = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            setState(parsed);
+            toast(t('import') + ' ✓', 'success');
+          } catch { toast('Invalid JSON', 'error'); }
+        };
+        reader.readAsText(file);
+      };
+
+      return (
+        <div className="space-y-6 animate-fade max-w-2xl">
+          <h2 className="text-2xl font-bold">{t('settingsTitle')}</h2>
+          <div className="glass-card rounded-2xl p-6 space-y-5">
+            <div className="flex items-center justify-between">
+              <span className="font-medium text-sm">{t('theme')}</span>
+              <div className="flex gap-2">
+                {['dark','light'].map(th => (
+                  <button key={th} onClick={()=>updateSettings({theme:th})}
+                    className={`px-4 py-1.5 rounded-xl text-xs font-bold ${state.settings.theme===th?'bg-indigo-600 text-white':'bg-slate-200 dark:bg-white/10'}`}>
+                    {t(th)}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="font-medium text-sm">{t('language')}</span>
+              <div className="flex gap-2">
+                {['uz','ru','en'].map(l => (
+                  <button key={l} onClick={()=>updateSettings({lang:l})}
+                    className={`px-4 py-1.5 rounded-xl text-xs font-bold uppercase ${state.settings.lang===l?'bg-indigo-600 text-white':'bg-slate-200 dark:bg-white/10'}`}>
+                    {l}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="font-medium text-sm">{t('timeFormat')}</span>
+              <div className="flex gap-2">
+                {['24h','12h'].map(tf => (
+                  <button key={tf} onClick={()=>updateSettings({timeFormat:tf})}
+                    className={`px-4 py-1.5 rounded-xl text-xs font-bold ${state.settings.timeFormat===tf?'bg-indigo-600 text-white':'bg-slate-200 dark:bg-white/10'}`}>
+                    {tf}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <hr className="border-white/10" />
+            <div className="flex flex-wrap gap-3">
+              <button onClick={()=>setState(s=>({...s, widgets:DEFAULT_WIDGETS}))} className="px-4 py-2 rounded-xl bg-slate-200 dark:bg-white/10 text-xs font-bold">{t('resetLayout')}</button>
+              <button onClick={exportJson} className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">{t('export')} JSON</button>
+              <label className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer">
+                {t('import')} JSON
+                <input type="file" accept=".json" onChange={importJson} className="hidden" />
+              </label>
+              <button onClick={()=>setResetModal(true)} className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold">{t('factoryReset')}</button>
+            </div>
+          </div>
+
+          {resetModal && (
+            <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="glass-card rounded-2xl p-6 max-w-sm w-full space-y-4 animate-pop">
+                <h3 className="font-bold text-lg">{t('factoryReset')}</h3>
+                <p className="text-sm text-slate-400">{t('confirmReset')}</p>
+                <div className="flex justify-end gap-2">
+                  <button onClick={()=>setResetModal(false)} className="px-4 py-2 rounded-xl bg-white/10 text-xs font-bold">{t('cancel')}</button>
+                  <button onClick={()=>{ localStorage.removeItem(STORAGE_KEY); setState(defaultState); setResetModal(false); toast('Reset done','success'); }}
+                    className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold">{t('delete')}</button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // ==================== 15. MAIN SHELL & APP ====================
+    function MainShell() {
+      const { state, updateSettings, activeTab, setActiveTab, t, toasts, cmdOpen, setCmdOpen, isOnline } = useApp();
+      const [sidebarOpen, setSidebarOpen] = useState(true);
+      const [cmdQuery, setCmdQuery] = useState('');
+
+      const weather = useWeatherData(state.settings.city);
+      const currency = useCurrencyData();
+      const prayer = usePrayerData(state.settings.city.name);
+
+      const navItems = [
+        { id:'dashboard', icon:'layout-dashboard', label:t('navDashboard') },
+        { id:'weather', icon:'cloud-sun', label:t('navWeather') },
+        { id:'currency', icon:'coins', label:t('navCurrency') },
+        { id:'finance', icon:'wallet', label:t('navFinance') },
+        { id:'prayer', icon:'moon', label:t('navPrayer') },
+        { id:'games', icon:'gamepad-2', label:t('navGames') },
+        { id:'productivity', icon:'check-square', label:t('navProductivity') },
+        { id:'education', icon:'graduation-cap', label:t('navEducation') },
+        { id:'devtools', icon:'terminal', label:t('navDevTools') },
+        { id:'settings', icon:'settings', label:t('navSettings') },
+      ];
+
+      const filteredCmd = navItems.filter(n => n.label.toLowerCase().includes(cmdQuery.toLowerCase()));
+
+      return (
+        <div className="min-h-screen flex">
+          {/* Desktop Sidebar */}
+          <aside className={`hidden md:flex flex-col glass sticky top-0 h-screen transition-all duration-300 z-30 ${sidebarOpen ? 'w-60' : 'w-[72px]'}`}>
+            <div className="p-4 flex items-center justify-between">
+              <div className="flex items-center gap-2.5 overflow-hidden">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white font-black text-lg shrink-0">O</div>
+                {sidebarOpen && <div className="font-bold tracking-tight text-lg truncate">{t('appName')}</div>}
+              </div>
+              <button onClick={()=>setSidebarOpen(!sidebarOpen)} className="p-1.5 rounded-lg hover:bg-white/10 text-slate-400">
+                <Icon name={sidebarOpen ? 'panel-left-close' : 'panel-left-open'} className="w-4 h-4" />
+              </button>
+            </div>
+            <nav className="flex-1 px-3 py-2 space-y-1 overflow-y-auto">
+              {navItems.map(item => (
+                <button key={item.id} onClick={()=>setActiveTab(item.id)}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition ${activeTab===item.id ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/20' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-white/5'}`}>
+                  <Icon name={item.icon} className="w-4 h-4" />
+                  {sidebarOpen && <span className="truncate">{item.label}</span>}
+                </button>
+              ))}
+            </nav>
+          </aside>
+
+          {/* Content Area */}
+          <div className="flex-1 flex flex-col min-w-0">
+            {/* Topbar */}
+            <header className="glass sticky top-0 z-20 px-4 md:px-6 h-16 flex items-center justify-between gap-3">
+              <button onClick={()=>setCmdOpen(true)}
+                className="flex-1 max-w-md flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs text-slate-500 hover:border-indigo-500 transition">
+                <Icon name="search" className="w-4 h-4" />
+                <span className="truncate">{t('searchPlaceholder')}</span>
+              </button>
+              <div className="flex items-center gap-2">
+                <span className={`hidden sm:inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full ${isOnline?'bg-emerald-500/10 text-emerald-500':'bg-rose-500/10 text-rose-500'}`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${isOnline?'bg-emerald-500':'bg-rose-500'}`} />
+                  {isOnline ? t('online') : t('offline')}
+                </span>
+                <select value={state.settings.lang} onChange={e=>updateSettings({lang:e.target.value})}
+                  className="px-2 py-1.5 rounded-lg bg-slate-100 dark:bg-white/5 text-xs font-bold uppercase outline-none">
+                  <option value="uz">UZ</option>
+                  <option value="ru">RU</option>
+                  <option value="en">EN</option>
+                </select>
+                <button onClick={()=>updateSettings({theme: state.settings.theme==='dark'?'light':'dark'})}
+                  className="p-2 rounded-xl bg-slate-100 dark:bg-white/5 hover:bg-indigo-500/20">
+                  <Icon name={state.settings.theme==='dark'?'sun':'moon'} className="w-4 h-4" />
+                </button>
+              </div>
+            </header>
+
+            <main className="flex-1 p-4 md:p-6 pb-24 md:pb-8 max-w-7xl w-full mx-auto">
+              {activeTab==='dashboard' && <DashboardView weather={weather} currency={currency} prayer={prayer} />}
+              {activeTab==='weather' && <WeatherView weather={weather} />}
+              {activeTab==='currency' && <CurrencyView currency={currency} />}
+              {activeTab==='finance' && <FinanceView />}
+              {activeTab==='prayer' && <PrayerView prayer={prayer} />}
+              {activeTab==='games' && <GamesView />}
+              {activeTab==='productivity' && <ProductivityView />}
+              {activeTab==='education' && <EducationView />}
+              {activeTab==='devtools' && <DevToolsView />}
+              {activeTab==='settings' && <SettingsView />}
+            </main>
+          </div>
+
+          {/* Mobile Bottom Nav */}
+          <nav className="md:hidden fixed bottom-0 inset-x-0 glass border-t border-white/10 flex justify-around py-2 z-30">
+            {navItems.slice(0,5).map(item => (
+              <button key={item.id} onClick={()=>setActiveTab(item.id)}
+                className={`flex flex-col items-center gap-0.5 text-[10px] font-medium ${activeTab===item.id?'text-indigo-500':'text-slate-400'}`}>
+                <Icon name={item.icon} className="w-5 h-5" />
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </nav>
+
+          {/* Command Palette */}
+          {cmdOpen && (
+            <div onClick={()=>setCmdOpen(false)} className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start justify-center pt-20 p-4">
+              <div onClick={e=>e.stopPropagation()} className="glass-card rounded-2xl w-full max-w-lg overflow-hidden animate-pop">
+                <input autoFocus value={cmdQuery} onChange={e=>setCmdQuery(e.target.value)}
+                  placeholder={t('searchPlaceholder')}
+                  className="w-full px-4 py-3.5 bg-transparent border-b border-white/10 text-sm outline-none" />
+                <div className="max-h-72 overflow-y-auto p-2 space-y-1">
+                  {filteredCmd.map(n => (
+                    <button key={n.id} onClick={()=>{setActiveTab(n.id); setCmdOpen(false); setCmdQuery('');}}
+                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-indigo-600 hover:text-white text-sm font-medium transition">
+                      <Icon name={n.icon} className="w-4 h-4" />
+                      {n.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Toasts */}
+          <div className="fixed bottom-20 md:bottom-6 right-6 z-50 space-y-2 pointer-events-none">
+            {toasts.map(ts => (
+              <div key={ts.id} className={`px-4 py-2.5 rounded-xl text-xs font-bold shadow-xl animate-pop text-white ${ts.type==='success'?'bg-emerald-600':ts.type==='error'?'bg-rose-600':'bg-slate-800'}`}>
+                {ts.msg}
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    function App() {
+      return (
+        <AppProvider>
+          <MainShell />
+        </AppProvider>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
